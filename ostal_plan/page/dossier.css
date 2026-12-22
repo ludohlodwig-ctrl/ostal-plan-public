@@ -1,0 +1,22 @@
+/* Dossier électrique : une page A4 paysage par niveau (styles du plan repris de app.css). */
+html, body { height: auto; background: #fff; display: block; }
+body { color: #222; }
+section { padding: 10mm; page-break-after: always; }
+section:last-child { page-break-after: auto; }
+h1 { font-size: 18pt; margin: 0 0 2mm; }
+.info { color: #666; margin: 0 0 4mm; }
+h2 { font-size: 13pt; margin: 6mm 0 2mm; }
+ul { margin: 0; padding-left: 6mm; font-size: 10.5pt; }
+td { vertical-align: top; }
+.alerte { color: #a14b00; }
+.plan svg { width: 100%; height: auto; max-height: 150mm; border: 1px solid #ddd; display: block; }
+table { border-collapse: collapse; margin-top: 5mm; font-size: 10pt; }
+td, th { border-bottom: 1px solid #e3e3e3; padding: 1mm 3mm; text-align: left; }
+td svg { width: 8mm; height: 8mm; vertical-align: middle; }
+.nb { text-align: right; font-weight: 600; }
+.grille-fine, .grille-metre { stroke: none; }
+@page { size: A4 landscape; margin: 8mm; }
+@media print { #attente { display: none; } }
+.schema svg { max-width: 100%; height: auto; } .montage h2 { margin-top: 0; }
+.fiche { display: inline-block; vertical-align: top; width: 48%; margin: 0 1% 4mm 0; } .fiche h2 { margin-top: 2mm; }
+.special { page-break-inside: avoid; margin-bottom: 4mm; } .special ul { margin-top: 1mm; }

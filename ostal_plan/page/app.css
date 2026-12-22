@@ -1,0 +1,231 @@
+:root {
+  --fond: #f4f2ee; --panneau: #ffffff; --bord: #d9d4cc; --texte: #2b2b2b; --doux: #6f6a63;
+  --accent: #2f6f8f; --accent-doux: #e3eef4; --orange: #d9822b; --danger: #b3402a;
+  --mur: #3b3b3b;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; font-family: "Segoe UI", Arial, sans-serif; color: var(--texte); background: var(--fond); }
+body { display: flex; flex-direction: column; }
+button { font: inherit; border: 1px solid var(--bord); background: #fff; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.principal { background: var(--accent); color: #fff; border-color: var(--accent); }
+button.actif { background: var(--accent-doux); border-color: var(--accent); font-weight: 600; }
+button:disabled { opacity: 0.5; cursor: default; }
+input, select { font: inherit; }
+
+#entete { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--panneau); border-bottom: 1px solid var(--bord); flex-wrap: wrap; }
+#entete .logo { width: 26px; height: 26px; }
+#entete .sep { width: 1px; height: 22px; background: var(--bord); margin: 0 4px; }
+#nom-plan { border: 1px solid var(--bord); border-radius: 6px; padding: 4px 8px; width: 200px; }
+
+main { flex: 1; display: flex; min-height: 0; }
+#palette, #proprietes { background: var(--panneau); overflow-y: auto; overflow-x: hidden; padding: 8px 10px; }
+#palette { width: 200px; border-right: 1px solid var(--bord); }
+#proprietes { width: 270px; border-left: 1px solid var(--bord); }
+#palette h3 { font-size: 12px; text-transform: uppercase; color: var(--doux); margin: 12px 0 6px; letter-spacing: .04em; }
+.outils { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.outils button { text-align: left; padding: 5px 6px; font-size: 13px; }
+.symboles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.symboles button { padding: 3px 2px; font-size: 10.5px; line-height: 1.15; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; }
+.symboles svg { width: 28px; height: 28px; }
+
+#zone { flex: 1; position: relative; min-width: 0; display: flex; flex-direction: column; }
+#barre-niveaux { display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: var(--panneau); border-bottom: 1px solid var(--bord); font-size: 13px; flex-wrap: wrap; }
+#barre-niveaux button { padding: 3px 8px; font-size: 13px; }
+#onglets-niveaux { display: flex; gap: 4px; }
+.discret { color: var(--doux); margin-left: auto; font-size: 12.5px; }
+#zone > svg, #vue3d { flex: 1; min-height: 0; }
+#plan { width: 100%; display: block; background: #fbfaf7; outline: none; cursor: crosshair; touch-action: none; }
+#plan.selection { cursor: default; }
+#plan.deplacement { cursor: grabbing; }
+.defil { position: absolute; z-index: 6; background: rgba(40, 40, 40, 0.08); border-radius: 6px; }
+.defil .pouce { position: absolute; background: rgba(60, 60, 60, 0.42); border-radius: 6px; cursor: grab; touch-action: none; }
+.defil-h .pouce { top: 1px; bottom: 1px; }
+.defil-v .pouce { left: 1px; right: 1px; }
+.defil .pouce:hover, .defil .pouce.actif { background: rgba(40, 90, 160, 0.7); }
+.defil .pouce.actif { cursor: grabbing; }
+#vue3d { position: relative; background: #e9eef2; }
+#options3d { position: absolute; top: 8px; left: 8px; max-width: calc(100% - 16px); flex-wrap: wrap; background: rgba(255,255,255,.9); border: 1px solid var(--bord); border-radius: 8px; padding: 6px 10px; font-size: 13px; display: flex; gap: 12px; align-items: center; }
+#options3d label { display: flex; align-items: center; gap: 4px; }
+#options3d .soleil3d { display: inline-flex; gap: 6px; align-items: center; }
+#options3d .soleil3d input[type=range] { width: 120px; }
+#options3d .soleil-info { font-size: 12px; color: #4a5b70; }
+#options3d .aide3d { color: #6b7280; font-size: 12px; }
+#vue3d canvas { display: block; }
+#etat { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 16px; padding: 3px 10px; font-size: 12px; color: var(--doux); background: rgba(255,255,255,.85); border-top: 1px solid var(--bord); }
+#etat-msg { flex: 1; color: var(--accent); }
+
+.grille-fine { stroke: #ece8e1; stroke-width: 0.006; }
+.grille-metre { stroke: #ddd6cb; stroke-width: 0.012; }
+.piece-sol { fill: #fffdf8; }
+.piece-sol.sel { fill: #eaf3f8; }
+.piece-mur { fill: none; stroke: var(--mur); stroke-width: 0.15; stroke-linejoin: miter; }
+.mur-libre { stroke: var(--mur); stroke-linecap: square; }
+.mur-libre.sel, .piece-mur.sel { stroke: var(--accent); }
+.piece-nom { font-size: 0.3px; font-weight: 600; fill: #333; text-anchor: middle; pointer-events: none; }
+.piece-surface { font-size: 0.22px; fill: var(--doux); text-anchor: middle; pointer-events: none; }
+.poignee { fill: #fff; stroke: var(--accent); stroke-width: 0.03; cursor: move; }
+.cote { font-size: 0.22px; fill: #8a6d3b; text-anchor: middle; pointer-events: none; }
+.cote-ligne { stroke: #c4a46b; stroke-width: 0.01; }
+.ouverture-trou { fill: #fbfaf7; }
+.porte-battant { fill: none; stroke: #555; stroke-width: 0.02; }
+.porte-coulissante { fill: none; stroke: #555; stroke-width: 0.05; }
+.porte-arc { fill: none; stroke: #999; stroke-width: 0.012; stroke-dasharray: 0.05 0.04; }
+.fenetre { stroke: #4b88b5; stroke-width: 0.025; }
+.ouverture.sel .porte-battant, .ouverture.sel .fenetre { stroke: var(--accent); stroke-width: 0.05; }
+.symbole { cursor: pointer; }
+.symbole .halo { fill: transparent; }
+.symbole.sel .halo { fill: rgba(47,111,143,.18); stroke: var(--accent); stroke-width: 0.02; }
+.symbole.a-placer .halo { fill: rgba(217,130,43,.15); stroke: var(--orange); stroke-width: 0.025; stroke-dasharray: 0.06 0.04; }
+.sym-texte { font-size: 0.13px; text-anchor: middle; font-weight: 700; pointer-events: none; }
+.sym-circuit { font-size: 0.11px; text-anchor: middle; fill: #666; pointer-events: none; }
+.temp { fill: rgba(47,111,143,.12); stroke: var(--accent); stroke-width: 0.03; stroke-dasharray: 0.1 0.06; }
+.temp-texte { font-size: 0.22px; fill: var(--accent); font-weight: 600; }
+
+#proprietes details { border-top: 1px solid var(--bord); padding: 6px 0; }
+#proprietes summary { font-weight: 600; cursor: pointer; padding: 2px 0; }
+#proprietes label { display: block; font-size: 13px; margin: 6px 0; color: var(--doux); }
+#proprietes label input:not([type=checkbox]):not([type=radio]), #proprietes label select, #proprietes label textarea { display: block; width: 100%; margin-top: 2px; padding: 4px 6px; border: 1px solid var(--bord); border-radius: 5px; color: var(--texte); }
+label.case { display: flex !important; align-items: center; gap: 6px; }
+#prop-selection h4 { margin: 4px 0 6px; }
+#prop-selection .vide { color: var(--doux); font-size: 13px; }
+#prop-selection .ligne-boutons { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+#prop-selection .danger { color: var(--danger); border-color: #e6c3bb; }
+#liste-pieces table { width: 100%; font-size: 12.5px; border-collapse: collapse; }
+#liste-pieces td { padding: 3px 2px; border-bottom: 1px solid #f0ece6; }
+#liste-pieces td:last-child { text-align: right; white-space: nowrap; }
+#liste-pieces tr { cursor: pointer; }
+#liste-pieces tr:hover { background: var(--accent-doux); }
+#liste-pieces .total td { font-weight: 600; border-bottom: none; }
+
+dialog { border: 1px solid var(--bord); border-radius: 10px; padding: 16px 20px; max-width: 760px; width: 92vw; }
+dialog::backdrop { background: rgba(0,0,0,.25); }
+dialog h2 { margin-top: 0; font-size: 18px; }
+dialog .aide { font-size: 13px; color: var(--doux); }
+dialog label { display: block; margin: 8px 0; font-size: 14px; }
+dialog select { display: block; width: 100%; padding: 5px; margin-top: 3px; }
+dialog fieldset { border: 1px solid var(--bord); border-radius: 6px; margin: 8px 0; font-size: 14px; }
+.boutons { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+#liste-plans .ligne-plan { display: flex; gap: 4px; margin: 4px 0; }
+#liste-plans button { display: block; width: 100%; text-align: left; margin: 0; }
+#liste-plans button.danger { width: auto; flex: none; }
+#synchro-apercu { max-height: 320px; overflow-y: auto; font-size: 13px; }
+#synchro-apercu table { width: 100%; border-collapse: collapse; }
+#synchro-apercu td, #synchro-apercu th { border-bottom: 1px solid #eee; padding: 3px 4px; text-align: left; }
+.sens-plan { color: var(--orange); font-weight: 600; }
+.sens-tableau { color: var(--accent); font-weight: 600; }
+.sens-conflit { color: var(--danger); font-weight: 600; }
+.aide-liste li { margin: 6px 0; font-size: 14px; }
+
+@media print {
+  #entete, #palette, #proprietes, #etat { display: none !important; }
+  main, #zone { display: block; height: 100vh; }
+  .grille-fine, .grille-metre { stroke: none; }
+}
+
+.fantome { opacity: 0.25; pointer-events: none; }
+.terrain { fill: rgba(106, 160, 80, 0.07); stroke: #5d8a3a; stroke-width: 0.06; stroke-dasharray: 0.4 0.2; pointer-events: none; }
+.descente-sol { fill: rgba(150, 150, 150, 0.22); stroke: #777; stroke-width: 0.03; pointer-events: none; }
+.descente-mur { fill: none; stroke: #6d6d6d; stroke-width: 0.2; pointer-events: none; }
+.descente-trait { stroke: #888; stroke-width: 0.025; stroke-dasharray: 0.15 0.1; pointer-events: none; }
+.descente-fleche { fill: none; stroke: #555; stroke-width: 0.05; pointer-events: none; }
+.descente-texte { font-size: 0.32px; fill: #444; text-anchor: middle; font-weight: 700; pointer-events: none; }
+.porte-rail { stroke: #777; stroke-width: 0.03; stroke-dasharray: 0.12 0.08; }
+.descente-alertes { margin: 0.3em 0; padding-left: 1.1em; font-size: 0.85em; }
+.descente-alertes li.attention { color: #a33; font-weight: 600; }
+.descente-alertes li.info { color: #555; }
+.terrain-texte { font-size: 0.3px; fill: #4c7a2e; text-anchor: middle; font-weight: 700; pointer-events: none; }
+.fantome .piece-sol { fill: none; }
+.meuble rect.corps { stroke: #6b5a45; stroke-width: 0.015; }
+.meuble.sel rect.corps { stroke: var(--accent); stroke-width: 0.04; }
+.meuble text { font-size: 0.14px; fill: #4a3f33; text-anchor: middle; pointer-events: none; }
+.meuble .detail { fill: none; stroke: #6b5a45; stroke-width: 0.012; }
+.cable { fill: none; stroke: #d0452b; stroke-width: 0.04; stroke-dasharray: 0.12 0.06; stroke-linejoin: round; }
+.cable.sel { stroke: #8a1f0c; stroke-width: 0.07; }
+.cable-zone { fill: none; stroke: transparent; stroke-width: 0.3; cursor: pointer; }
+.cable-texte { font-size: 0.17px; fill: #b0381f; font-weight: 700; pointer-events: none; }
+.commande { stroke: #8e6bb8; stroke-width: 0.02; stroke-dasharray: 0.05 0.05; pointer-events: none; }
+.escalier rect.corps { fill: #f3efe8; stroke: #555; stroke-width: 0.02; }
+.escalier line { stroke: #777; stroke-width: 0.012; }
+.escalier.sel rect.corps { stroke: var(--accent); stroke-width: 0.05; }
+.escalier text { font-size: 0.16px; fill: #555; text-anchor: middle; pointer-events: none; }
+.trappe rect.corps { fill: #ece6dc; stroke: #555; stroke-width: 0.025; }
+.trappe line { stroke: #777; stroke-width: 0.012; }
+.trappe.sel rect.corps { stroke: var(--accent); stroke-width: 0.05; }
+.trappe text { font-size: 0.16px; fill: #555; text-anchor: middle; pointer-events: none; }
+.trappe.arrivee { pointer-events: none; opacity: 0.75; }
+.champ-pv rect.corps { fill: rgba(201, 138, 0, 0.08); stroke: #c98a00; stroke-width: 0.03; stroke-dasharray: 0.12 0.06; }
+.champ-pv rect.panneau { fill: #1d3557; stroke: #8fb3d9; stroke-width: 0.015; }
+.champ-pv.sel rect.corps { stroke: var(--accent); stroke-width: 0.06; }
+.champ-pv-libelle { font-size: 0.2px; fill: #8a5d00; text-anchor: middle; font-weight: 700; pointer-events: none; }
+.trappe.arrivee rect.corps { fill: none; stroke-dasharray: 0.08 0.06; }
+.niveau-actif { background: var(--accent-doux); border-color: var(--accent); font-weight: 600; }
+
+.outils-larges { grid-template-columns: 1fr; margin-top: 4px; }
+.tableau-saisie { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+.tableau-saisie th { text-align: left; color: var(--doux); font-weight: 600; padding: 2px 4px; }
+.tableau-saisie td { padding: 2px 4px; }
+.tableau-saisie input, .tableau-saisie select { width: 100%; padding: 3px 5px; border: 1px solid var(--bord); border-radius: 4px; }
+.tableau-saisie td:last-child { width: 32px; }
+
+/* accessibilité fauteuil roulant */
+#c-acces { pointer-events: none; }
+.volume1 { fill: rgba(31, 127, 191, 0.22); stroke: #1f7fbf; stroke-width: 0.02; }
+.volume2 { fill: rgba(31, 127, 191, 0.08); stroke: #1f7fbf; stroke-width: 0.015; stroke-dasharray: 0.08 0.05; }
+.volumes { pointer-events: none; }
+.acces-cercle { fill: rgba(46, 160, 67, 0.07); stroke: #2ea043; stroke-opacity: 0.6; stroke-width: 0.02; stroke-dasharray: 0.08 0.05; }
+.acces-probleme { fill: rgba(218, 54, 51, 0.15); stroke: #da3633; stroke-width: 0.04; }
+.acces-attention { fill: rgba(210, 153, 34, 0.15); stroke: #d29922; stroke-width: 0.04; }
+.acces-texte { font-size: 0.14px; fill: #2ea043; opacity: 0.8; text-anchor: middle; dominant-baseline: middle; }
+#acces-liste ul { list-style: none; padding: 0; margin: 0.4em 0; }
+#acces-liste li { padding: 0.25em 0.3em; border-radius: 4px; font-size: 0.85em; cursor: default; }
+#acces-liste li.cliquable { cursor: pointer; }
+#acces-liste li.cliquable:hover { background: rgba(127, 127, 127, 0.15); }
+#acces-liste .bilan { font-weight: 600; margin: 0.3em 0; }
+
+/* murs liés */
+.poignee-bord { fill: #fff; stroke: #1f6feb; }
+.poignee-bord.ew { cursor: ew-resize; }
+.poignee-bord.ns { cursor: ns-resize; }
+.chevauche { fill: rgba(218, 54, 51, 0.18); stroke: #da3633; stroke-width: 0.03; stroke-dasharray: 0.12 0.06; pointer-events: none; }
+.piece-surface.ecart { fill: #c2410c; font-weight: 700; }
+
+/* palette repliable */
+#palette details.groupe { margin-top: 10px; }
+#palette details.groupe > summary { font-size: 12px; text-transform: uppercase; color: var(--doux); letter-spacing: .04em; font-weight: 600; cursor: pointer; margin-bottom: 6px; }
+#palette details.sous { margin: 4px 0 6px; }
+#palette details.sous > summary { font-size: 12px; color: var(--texte); cursor: pointer; margin-bottom: 4px; }
+/* onglets à droite */
+#onglets-droite { display: flex; gap: 4px; margin-bottom: 8px; position: sticky; top: -8px; background: var(--panneau); padding: 4px 0; z-index: 1; }
+#onglets-droite button { flex: 1; padding: 5px 4px; font-size: 13px; }
+#etiquettes text { pointer-events: none; }
+.acces-alerte { font-size: 0.14px; fill: #b3402a; font-weight: 700; text-anchor: middle; }
+#bloc-acces .aide { font-size: 12px; }
+
+/* ---------------------------------------------------------------- téléphone : le plan en plein écran,
+   la palette et les propriétés en volets qui glissent par-dessus, une barre de boutons en bas */
+#barre-mobile { display: none; }
+@media (max-width: 760px) {
+  .defil { display: none !important; }              /* au doigt, on fait glisser le plan */
+  #entete { gap: 4px; padding: 4px 6px; }
+  #entete .sep, #b-annuler, #b-retablir, #b-aide { display: none; }
+  #entete button { padding: 4px 7px; font-size: 13px; }
+  #nom-plan { width: 120px; }
+  #palette, #proprietes { position: fixed; top: 0; bottom: 58px; z-index: 30; width: 86vw; max-width: 340px;
+                          box-shadow: 0 0 18px rgba(0, 0, 0, .25); transition: transform .2s ease; }
+  #palette { left: 0; transform: translateX(-105%); }
+  #proprietes { right: 0; transform: translateX(105%); }
+  body.voir-palette #palette, body.voir-proprietes #proprietes { transform: none; }
+  #barre-niveaux { flex-wrap: nowrap; overflow-x: auto; gap: 4px; padding: 4px 6px; }
+  #barre-niveaux > span:first-child, #b-niveau-haut, #b-niveau-bas, #b-niveau-renommer, #b-niveau-suppr,
+  #barre-niveaux .case, #b-ajuster { display: none !important; }
+  #barre-mobile { display: flex; gap: 4px; padding: 6px; background: var(--panneau); border-top: 1px solid var(--bord); }
+  #barre-mobile button { flex: 1; padding: 8px 2px; font-size: 13px; }
+  #etat { display: none; }
+}
+
+/* isolation des parois (Réglages) */
+#iso-parois h5 { margin: 10px 0 2px; font-size: 13px; }
+#iso-parois .iso-resume { margin: 2px 0 6px; font-size: 12px; color: var(--doux); }
+#iso-parois .iso-resume.probleme { color: #b3261e; }
+#iso-parois .iso-mention { font-size: 0.85em; color: #6b5a00; background: #fff8d6; border-radius: 4px; padding: 4px 6px; margin: 6px 0; }

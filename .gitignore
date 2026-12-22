@@ -1,0 +1,7 @@
+donnees/
+journal/
+.ostal_plan.pid
+.venv/
+__pycache__/
+.pytest_cache/
+preparer_mises_a_jour.bat

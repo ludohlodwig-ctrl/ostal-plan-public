@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Ostal Plan",
+  "short_name": "Plan",
+  "description": "Plan de la maison en 2D et 3D, électricité et plomberie",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F4F7F8",
+  "theme_color": "#3C7A89",
+  "lang": "fr",
+  "icons": [
+    {"src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icone.svg", "sizes": "any", "type": "image/svg+xml"}
+  ]
+}

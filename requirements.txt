@@ -1,0 +1,2 @@
+# Ostal Plan n'utilise que la bibliothèque standard de Python (3.11 ou plus).
+# La vue 3D utilise three.js (MIT), fourni dans ostal_plan/page/vendor.

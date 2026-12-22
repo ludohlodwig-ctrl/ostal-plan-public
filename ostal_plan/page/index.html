@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ostal Plan</title>
+<link rel="icon" type="image/svg+xml" href="icone.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-192.png">
+<meta name="theme-color" content="#3C7A89">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="entete">
+  <img src="icone.svg" alt="" class="logo">
+  <strong>Ostal Plan</strong>
+  <input id="nom-plan" type="text" value="Ma maison" aria-label="Nom du plan" title="Nom du plan">
+  <span class="sep"></span>
+  <button id="b-nouveau" title="Nouveau plan">Nouveau</button>
+  <button id="b-ouvrir" title="Ouvrir un plan enregistré">Ouvrir</button>
+  <button id="b-enregistrer" class="principal" title="Enregistrer (Ctrl+S)">💾 Enregistrer</button>
+  <span class="sep"></span>
+  <button id="b-annuler" title="Annuler (Ctrl+Z)">↶</button>
+  <button id="b-retablir" title="Rétablir (Ctrl+Y)">↷</button>
+  <span class="sep"></span>
+  <button id="b-vue" title="Basculer entre le plan 2D et la vue 3D">🧊 Vue 3D</button>
+  <button id="b-synchro" title="Envoyer les changements du plan à Ostal Tableau (et reprendre les siens) : aperçu, puis « Synchroniser »">⚡ Synchroniser avec Tableau</button>
+  <button id="b-export" title="Exporter le plan">⬇ Exporter</button>
+  <button id="b-aide" title="Aide">?</button>
+</header>
+
+<main>
+  <aside id="palette">
+    <h3>Dessin</h3>
+    <div class="outils">
+      <button data-outil="selection" class="actif" title="Sélectionner, déplacer (Échap)">↖ Sélection</button>
+      <button data-outil="rect" title="Pièce rectangulaire : cliquer-glisser">▭ Pièce</button>
+      <button data-outil="poly" title="Pièce de forme libre : cliquer chaque angle, double-clic pour finir">⬠ Pièce libre</button>
+      <button data-outil="mur" title="Mur : cliquer le début puis la fin, Échap pour finir">▬ Mur</button>
+      <button data-outil="porte" title="Porte : cliquer sur un mur">🚪 Porte</button>
+      <button data-outil="fenetre" title="Fenêtre : cliquer sur un mur">🪟 Fenêtre</button>
+      <button data-outil="baie" title="Baie vitrée coulissante (2,40 m) : cliquer sur un mur extérieur">🏞️ Baie vitrée</button>
+      <button data-outil="mesure" title="Mesurer une distance">📏 Mesure</button>
+      <button data-outil="cable" title="Câble : tracer le chemin d'un circuit depuis le tableau, double-clic pour finir">〰 Câble</button>
+    </div>
+    <div class="outils outils-larges">
+      <button id="b-piece-surface" title="Créer une pièce à partir de sa surface">➕ Pièce par surface</button>
+      <button id="b-maison-surface" title="Disposer toutes les pièces à partir de leurs surfaces">🏠 Maison par surfaces</button>
+    </div>
+    <details class="groupe" open><summary>Électricité</summary><div id="sym-elec"></div></details>
+    <details class="groupe" open><summary>Réseau</summary><div class="symboles" id="sym-reseau"></div></details>
+    <details class="groupe" open><summary>Repères</summary><div class="symboles" id="sym-repere"></div></details>
+    <details class="groupe" open><summary>Plomberie</summary><div class="symboles" id="sym-plomberie"></div></details>
+    <details class="groupe" open><summary>Aspiration centralisée</summary><div class="symboles" id="sym-aspiration"></div></details>
+    <details class="groupe" open><summary>Solaire</summary><div class="symboles" id="sym-solaire"></div></details>
+    <details class="groupe"><summary>Meubles et équipements</summary><div class="symboles" id="meubles"></div></details>
+  </aside>
+
+  <section id="zone">
+    <div id="barre-niveaux">
+      <span>Niveau :</span>
+      <span id="onglets-niveaux"></span>
+      <button id="b-niveau-haut" title="Ajouter un étage au-dessus du plus haut">➕ Étage</button>
+      <button id="b-niveau-bas" title="Ajouter un sous-sol sous le plus bas">➕ Sous-sol</button>
+      <button id="b-niveau-renommer" title="Renommer le niveau affiché">✏️</button>
+      <button id="b-niveau-suppr" title="Supprimer le niveau affiché">🗑</button>
+      <button id="b-ajuster" title="Voir toute la maison (touche F)">⤢ Ajuster à l'écran</button>
+      <label class="case discret"><input id="voir-dessous" type="checkbox" checked> Niveau du dessous en transparence</label>
+    </div>
+    <svg id="plan" xmlns="http://www.w3.org/2000/svg" tabindex="0" aria-label="Plan de la maison">
+      <defs>
+        <pattern id="grille" width="0.5" height="0.5" patternUnits="userSpaceOnUse">
+          <path d="M 0.5 0 L 0 0 0 0.5" fill="none" class="grille-fine"/>
+        </pattern>
+        <pattern id="grille-m" width="1" height="1" patternUnits="userSpaceOnUse">
+          <rect width="1" height="1" fill="url(#grille)"/>
+          <path d="M 1 0 L 0 0 0 1" fill="none" class="grille-metre"/>
+        </pattern>
+      </defs>
+      <rect id="fond-grille" x="-500" y="-500" width="1000" height="1000" fill="url(#grille-m)"/>
+      <g id="c-fond"></g>
+      <g id="c-dessous"></g>
+      <g id="c-pieces"></g>
+      <g id="c-meubles"></g>
+      <g id="c-murs"></g>
+      <g id="c-ouvertures"></g>
+      <g id="c-cotes"></g>
+      <g id="c-acces"></g>
+      <g id="c-etiquettes"></g>
+      <g id="c-cables"></g>
+      <g id="c-symboles"></g>
+      <g id="c-temp"></g>
+    </svg>
+    <div id="vue3d" hidden></div>
+    <div id="barre-mobile">
+      <button id="b-m-outils">🧰 Outils</button>
+      <button id="b-m-main" title="Activé : faire glisser une pièce ou un symbole le déplace. Désactivé : le doigt fait glisser le plan, toucher sélectionne.">✏️ Modifier</button>
+      <button id="b-m-3d">🧊 3D</button>
+      <button id="b-m-ajuster">⤢</button>
+      <button id="b-m-props">📋 Détails</button>
+    </div>
+    <div id="etat"><span id="etat-pos">x 0,00 m · y 0,00 m</span><span id="etat-msg"></span><span id="etat-zoom"></span></div>
+  </section>
+
+  <aside id="proprietes">
+    <div id="onglets-droite" role="tablist">
+      <button id="o-proprietes" class="actif" role="tab">Propriétés</button>
+      <button id="o-reglages" role="tab">⚙ Réglages</button>
+    </div>
+    <div id="p-reglages" hidden>
+    <details open>
+      <summary>Plan et affichage</summary>
+      <label>Hauteur sous plafond des nouveaux niveaux (m)
+        <input id="hauteur" type="number" min="2" max="5" step="0.05" value="2.5"></label>
+      <label class="case"><input id="aimant" type="checkbox" checked> Magnétisme (grille de 5 cm)</label>
+      <label class="case" title="Tirer un mur déplace aussi le mur des pièces collées : pas de trou ni de chevauchement"><input id="murs-lies" type="checkbox" checked> 🔗 Murs liés : la maison s'ajuste</label>
+      <label class="case"><input id="cotes" type="checkbox" checked> Afficher les cotes</label>
+      <label class="case"><input id="voir-cables" type="checkbox" checked> Afficher câbles et commandes</label>
+      <label class="case"><input id="voir-meubles" type="checkbox" checked> Afficher les meubles</label>
+    </details>
+    <details>
+      <summary>Niveau affiché</summary>
+      <label>Hauteur sous plafond de ce niveau (m)
+        <input id="hauteur-niveau" type="number" min="1.8" max="6" step="0.05" value="2.5"></label>
+      <label>Altitude du sol (m, 0 = rez-de-chaussée)
+        <input id="altitude-niveau" type="number" min="-10" max="30" step="0.05" value="0"></label>
+    </details>
+    <details>
+      <summary>Terrain (parcelle)</summary>
+      <p class="vide">Rectangle de la parcelle, pour placer le portail, les caméras et l'éclairage du jardin aux bonnes distances.</p>
+      <label>Largeur du terrain, de gauche à droite (m) <input id="terrain-largeur" type="number" min="0" max="2000" step="0.5"></label>
+      <label>Profondeur du terrain, de haut en bas (m) <input id="terrain-profondeur" type="number" min="0" max="2000" step="0.5"></label>
+      <label>Recul de la maison depuis la limite de gauche (m) <input id="terrain-gauche" type="number" min="0" max="2000" step="0.5"></label>
+      <label>Recul de la maison depuis la limite du haut (m) <input id="terrain-haut" type="number" min="0" max="2000" step="0.5"></label>
+      <button id="b-retirer-terrain">Retirer le terrain</button>
+    </details>
+    <details>
+      <summary>Descente de garage</summary>
+      <p class="vide">Rampe du terrain jusqu'à une porte du sous-sol (le rez-de-chaussée est au niveau du sol).</p>
+      <label>Porte du sous-sol <select id="descente-porte"></select></label>
+      <label>Largeur entre les murs (m) <input id="descente-largeur" type="number" min="2" max="10" step="0.1"></label>
+      <label>Pente (%) <input id="descente-pente" type="number" min="3" max="30" step="0.5"></label>
+      <label>Plat devant la porte (m) <input id="descente-palier" type="number" min="0" max="20" step="0.5"></label>
+      <label>Virage à 90° après le plat <select id="descente-virage"><option value="aucun">Tout droit</option>
+        <option value="gauche">À gauche en sortant du garage</option><option value="droite">À droite en sortant du garage</option></select></label>
+      <label>Rayon du virage, au milieu de la rampe (m) <input id="descente-rayon" type="number" min="3" max="30" step="0.5"></label>
+      <p id="descente-bilan" class="vide"></p>
+      <ul id="descente-alertes" class="descente-alertes"></ul>
+      <button id="b-retirer-descente">Retirer la descente</button>
+    </details>
+    <details>
+      <summary>Toit (vue 3D)</summary>
+      <label>Forme
+        <select id="toit-forme"><option value="aucun">Aucun</option><option value="deux_pentes">Deux pentes</option>
+          <option value="quatre_pentes">Quatre pentes</option><option value="plat">Toit plat</option></select></label>
+      <label>Pente (degrés) <input id="toit-pente" type="number" min="5" max="60" step="1" value="35"></label>
+      <label>Bâtiments séparés (annexe, garage)
+        <select id="toit-annexes"><option value="maison">Comme la maison</option><option value="plat">Toit plat</option></select></label>
+    </details>
+    <details>
+      <summary>Chauffage et soleil</summary>
+      <p class="vide">Pour la puissance de chauffage conseillée (Exporter → Chauffage par pièce) et le soleil de la vue 3D.</p>
+      <label>Isolation de la maison (règle rapide) <select id="isolation"></select></label>
+      <label>Climat <select id="climat"></select></label>
+      <label>Latitude (degrés, 46,5 au centre de la France) <input id="latitude" type="number" min="41" max="52" step="0.1" value="46.5"></label>
+    </details>
+    <details id="bloc-isolation">
+      <summary>🧱 Isolation des parois</summary>
+      <div id="iso-parois"></div>
+    </details>
+    <details>
+      <summary>Fond de plan (photo ou scan)</summary>
+      <input id="fichier-fond" type="file" accept="image/png,image/jpeg">
+      <div id="fond-outils" hidden>
+        <label>Opacité <input id="fond-opacite" type="range" min="0.1" max="1" step="0.05" value="0.6"></label>
+        <button id="b-calibrer" title="Cliquer deux points du scan dont tu connais la distance réelle">📐 Mettre à l'échelle</button>
+        <label class="case"><input id="fond-verrou" type="checkbox" checked> Fond verrouillé</label>
+        <button id="b-retirer-fond">Retirer le fond</button>
+      </div>
+    </details>
+    </div>
+    <div id="p-proprietes">
+    <div id="prop-selection"></div>
+    <details id="bloc-acces">
+      <summary>♿ Accessibilité fauteuil roulant</summary>
+      <label class="case"><input id="acces" type="checkbox"> Vérifier et afficher les aides sur le plan</label>
+      <p class="aide">Repères pour un logement adapté : portes 0,80 m (entrée 0,90 m), couloirs 0,90 m (1,20 m conseillé),
+        cercle de rotation Ø 1,50 m, 0,90 m autour du lit, place de transfert à côté des WC, commandes entre 0,90 et 1,30 m
+        et une prise à cette hauteur à côté de l'interrupteur de chaque pièce. Indicatif.</p>
+      <div id="acces-liste"></div>
+    </details>
+    <details id="bloc-jeux" open hidden>
+      <summary>🧸 Coin de jeu en mousse</summary>
+      <p class="aide">Plate-forme basse (60 cm au plus), escalier et toboggan collés à la plate-forme, tapis amortissant qui
+        dépasse d'au moins 30 cm tout autour, rien de dur à moins de 50 cm, arrivée du toboggan dégagée sur 1 m. Pas de
+        filet ni de corde. Indicatif : à faire valider par les soignants selon l'enfant.</p>
+      <div id="jeux-liste"></div>
+    </details>
+    <details id="bloc-volumes">
+      <summary>⚡ Volumes de la salle de bain</summary>
+      <label class="case"><input id="volumes" type="checkbox" checked> Dessiner les volumes et vérifier les prises</label>
+      <p class="aide">NF C 15-100 : baignoire ou douche avec bac, volume 1 au-dessus du bac et volume 2 sur 0,60 m autour ; douche à
+        l'italienne, volume 1 sur 1,20 m autour de l'arrivée d'eau (le centre de la douche dessinée), volume 2 sur 0,60 m de plus.
+        Prises et interrupteurs interdits dans les volumes 1 et 2. Indicatif : la norme et le Consuel font foi.</p>
+      <div id="volumes-liste"></div>
+    </details>
+    <details open>
+      <summary>Pièces</summary>
+      <div id="liste-pieces"></div>
+    </details>
+    </div>
+  </aside>
+</main>
+
+<dialog id="d-ouvrir">
+  <h2>Ouvrir un plan</h2>
+  <div id="liste-plans"></div>
+  <form method="dialog"><button>Fermer</button></form>
+</dialog>
+
+<dialog id="d-synchro">
+  <h2>Échanger avec Ostal Tableau</h2>
+  <p class="aide">Le plan envoie les pièces (type, surface), les prises, lumières, appareils et prises réseau, avec des
+    longueurs de câble estimées depuis le symbole « Tableau électrique ». Ce qui a été ajouté dans Ostal Tableau revient sur
+    le plan, en orange, « à placer ». Une copie du projet d'Ostal Tableau est gardée avant chaque échange.</p>
+  <label>Projet d'Ostal Tableau
+    <select id="synchro-projet"></select></label>
+  <fieldset>
+    <legend>En cas de désaccord (modifié des deux côtés)</legend>
+    <label class="case"><input type="radio" name="priorite" value="plan" checked> Le plan a raison</label>
+    <label class="case"><input type="radio" name="priorite" value="tableau"> Ostal Tableau a raison</label>
+  </fieldset>
+  <div id="synchro-apercu"></div>
+  <div class="boutons">
+    <button id="b-synchro-apercu">Voir les changements</button>
+    <button id="b-synchro-ok" class="principal" disabled>Synchroniser</button>
+    <button id="b-synchro-fermer">Fermer</button>
+  </div>
+</dialog>
+
+<dialog id="d-piece-surface">
+  <h2>Nouvelle pièce par sa surface</h2>
+  <label>Nom <input id="ps-nom" type="text" value="Chambre"></label>
+  <label>Type <select id="ps-type"></select></label>
+  <label>Surface (m²) <input id="ps-surface" type="number" min="1" step="0.5" value="12"></label>
+  <label>Largeur (m, facultatif : sinon une forme proche du carré) <input id="ps-largeur" type="number" min="0" step="0.05" placeholder="ex. 3,20"></label>
+  <p class="aide" id="ps-apercu"></p>
+  <div class="boutons">
+    <button id="ps-ok" class="principal">Créer la pièce</button>
+    <button id="ps-annuler">Annuler</button>
+  </div>
+</dialog>
+
+<dialog id="d-maison-surface">
+  <h2>Maison par surfaces</h2>
+  <p class="aide">Indique les pièces et leur surface : elles sont rangées en rectangles accolés (murs communs), sur le niveau
+    affiché. Avec un couloir, les pièces sont réparties des deux côtés et chacune reçoit une porte sur le couloir, plus une
+    porte d'entrée au bout. Si la surface totale est plus grande, le reste devient un dégagement. Tu pourras ensuite tout
+    ajuster à la souris.</p>
+  <label>Surface totale du niveau (m², facultatif) <input id="ms-total" type="number" min="0" step="1" placeholder="ex. 100"></label>
+  <label>Proportions de la maison (longueur ÷ profondeur) <input id="ms-ratio" type="number" min="1" max="4" step="0.1" value="1.5"></label>
+  <table id="ms-pieces" class="tableau-saisie">
+    <thead><tr><th>Pièce</th><th>Type</th><th>Surface (m²)</th><th></th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <div class="boutons">
+    <button id="ms-ajouter">➕ Ajouter une pièce</button>
+    <button id="ms-exemple">Exemple maison 100 m²</button>
+  </div>
+  <label class="case"><input id="ms-couloir" type="checkbox" checked> Avec un couloir qui dessert les pièces</label>
+  <label>Largeur du couloir (m) <input id="ms-couloir-largeur" type="number" min="0.8" max="3" step="0.05" value="1.20"></label>
+  <label class="case"><input id="ms-fauteuil" type="checkbox"> Adapté au fauteuil roulant (portes de 0,90 m, couloir d'au moins 1,20 m conseillé)</label>
+  <p class="aide" id="ms-resume"></p>
+  <label class="case"><input id="ms-remplacer" type="checkbox"> Remplacer les pièces déjà dessinées sur ce niveau</label>
+  <div class="boutons">
+    <button id="ms-ok" class="principal">Disposer les pièces</button>
+    <button id="ms-annuler">Annuler</button>
+  </div>
+</dialog>
+
+<dialog id="d-export">
+  <h2>Exporter</h2>
+  <div class="boutons">
+    <button id="b-png">Image PNG</button>
+    <button id="b-svg">Plan SVG</button>
+    <button id="b-imprimer">Imprimer / PDF</button>
+    <button id="b-dossier" title="Une page par niveau (légende et nombre de chaque symbole), puis une fiche de câblage par araignée">Dossier électrique (PDF)</button>
+    <button id="b-plomberie" title="Tuyaux depuis la nourrice, évacuations et liste du matériel">Dossier plomberie (PDF)</button>
+    <button id="b-metres" title="Sol, plafond, murs à peindre et plinthes, pièce par pièce, et quantités à acheter">Métrés de finition (PDF)</button>
+    <button id="b-metres-csv" title="Les mêmes métrés pour un tableur">Métrés (CSV)</button>
+    <button id="b-chauffage" title="Puissance de chauffage conseillée pour chaque pièce, comparée aux radiateurs posés">Chauffage par pièce (PDF)</button>
+    <button id="b-isolation" title="Isolant de chaque paroi, pertes de chaleur pièce par pièce, quantités et coût indicatif">Isolation (PDF)</button>
+    <button id="b-isolation-csv" title="Les pertes de chaleur pièce par pièce pour un tableur">Pertes de chaleur (CSV)</button>
+  </div>
+  <form method="dialog"><button>Fermer</button></form>
+</dialog>
+
+<dialog id="d-aide">
+  <h2>Aide</h2>
+  <ul class="aide-liste">
+    <li><b>Pièce</b> : cliquer-glisser un rectangle. <b>Pièce libre</b> : cliquer chaque angle, double-clic (ou clic sur le
+      premier point) pour fermer. Les murs sont dessinés autour des pièces ; la surface est calculée.</li>
+    <li><b>Mur</b> : pour un mur seul (clôture, cloison dans une pièce). <b>Porte / Fenêtre / Baie vitrée</b> : cliquer sur un mur (la baie fait 2,40 m, largeur modifiable).</li>
+    <li><b>Symboles</b> : choisir à gauche puis cliquer sur le plan (plusieurs fois de suite). Échap pour revenir à la sélection.</li>
+    <li><b>Sélection</b> : cliquer un élément pour le modifier à droite ; le faire glisser pour le déplacer ; pour une pièce,
+      tirer ses coins. Suppr pour effacer. Déplacer une pièce emmène ses symboles et meubles.</li>
+    <li><b>Murs liés</b> (🔗, coché par défaut) : sélectionne une pièce et tire la poignée carrée au milieu d'un côté :
+      la pièce voisine suit (l'une grandit, l'autre rétrécit) ; un mur extérieur tiré agrandit toute la façade. Alt = cette
+      pièce seule. Une pièce lâchée sur une autre échange sa place avec elle ; à cheval sur ses voisines, elle revient à sa
+      place. Les pièces qui se chevauchent apparaissent en rouge.</li>
+        <li><b>Plusieurs éléments</b> : glisser sur une zone vide trace un cadre de sélection ; Maj+clic ajoute ou retire un
+      élément. Glisser l'un d'eux déplace tout le groupe ; flèches du clavier = 5 cm (Maj + flèche = 50 cm).</li>
+    <li><b>Vue</b> : molette pour zoomer, clic droit ou clic molette (ou Espace + glisser) pour déplacer la vue.</li>
+    <li><b>Fond de plan</b> : importer la photo ou le scan, « Mettre à l'échelle » en cliquant deux points dont tu connais la
+      distance, puis décalquer les pièces par-dessus.</li>
+    <li><b>Niveaux</b> : barre au-dessus du plan ; « ➕ Étage » ou « ➕ Sous-sol », puis dessiner sur ce niveau. Le niveau
+      du dessous apparaît en transparence pour superposer les murs. L'<b>escalier</b> et la <b>trappe de combles</b> sont dans les repères : la trappe se pose au plafond du niveau où elle s'ouvre, et son arrivée s'affiche en pointillés au niveau du dessus.</li>
+    <li><b>Câble</b> : tracer le chemin d'un circuit depuis le tableau (clic à chaque coude, double-clic sur l'appareil pour
+      finir). La longueur mesurée (montée et descente comprises) remplace l'estimation dans Ostal Tableau.</li>
+    <li><b>Interrupteur</b> : le sélectionner puis « Relier des lumières » et cliquer les lumières qu'il commande
+      (deux interrupteurs sur la même lumière = va-et-vient).</li>
+    <li><b>Meubles</b> : choisir puis cliquer ; touche R pour tourner de 90°, dimensions à droite.</li>
+    <li><b>Ostal Tableau</b> : place le symbole « Tableau électrique » pour obtenir des longueurs de câble ; le champ
+      « Circuit » d'un symbole correspond à la colonne Circuit d'Ostal Tableau (même nom = même disjoncteur).</li>
+  </ul>
+  <form method="dialog"><button>Fermer</button></form>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

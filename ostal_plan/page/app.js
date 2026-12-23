@@ -10,7 +10,8 @@ import { ISOLANTS, SUPPORTS_MUR, SUPPORTS_SOL, TOITS, MENUISERIES, PORTES, VENTI
 import { verifierVolumes, VOLUMES, verifierHauteurs, hauteurDe, metres, csvMetres, htmlMetres, chauffage, htmlChauffage,
          ISOLATIONS, CLIMATS } from "./travaux.js";
 import { fichesAraignees, htmlFiches } from "./araignees.js";
-import { lireDxf, svgDxf, donneesSvg, formatDessin } from "./dxf.js";
+import { lireDxf, svgDxf, donneesSvg, formatDessin, detecterMurs } from "./dxf.js";
+import { piecesDepuisMurs, surfaceEntreMurs } from "./pieces_auto.js";
 import { circuitsPrises, htmlBranchements, circuitsSpeciaux, htmlSpeciaux } from "./branchements.js";
 import { calculerPlomberie, htmlPlomberie, calculerPluie, htmlPluie, PLUIE, htmlPlomberieSchemas, TRAITEMENT } from "./plomberie.js";
 import { DESCENTE, profil as profilDescente, emprise as empriseDescente, point as pointDescente, echantillons as echantillonsDescente,
@@ -1077,6 +1078,18 @@ function rendreProprietes() {
     const nb = plan.symboles.filter((s) => dans([s.x, s.y], p.points)).length;
     info.textContent = `Surface ${fmt(aire(p.points), 2)} m² · périmètre ${fmt(per)} m · ${nb} symbole(s)`;
     z.appendChild(info);
+    // la pièce suit l'axe des murs : on donne aussi la surface au sol, entre les faces intérieures
+    const murs = mursFusionnes(planDuNiveau(plan, p.niveau));
+    const sousMurs = surfaceEntreMurs(p.points, (a, b) => {
+      const m = murs.find((w) => projeter(a, w.a, w.b).dist < 0.03 && projeter(b, w.a, w.b).dist < 0.03);
+      return m ? m.ep : 0;
+    });
+    if (sousMurs > 0 && sousMurs < aire(p.points) - 0.05) {
+      const ps = document.createElement("p");
+      ps.className = "aide";
+      ps.textContent = `Surface au sol entre les murs ≈ ${fmt(sousMurs, 1)} m² (la surface ci-dessus est prise à l'axe des murs).`;
+      info.after(ps);
+    }
     const lv = document.createElement("label"); lv.className = "case";
     const cv = document.createElement("input"); cv.type = "checkbox"; cv.checked = !!p.surface_fixe;
     cv.addEventListener("change", () => {
@@ -1958,8 +1971,9 @@ function clicCalibrage(p) {
   const k = reel / mesuree, f = plan.fond;
   f.x = arr(p[0] + (f.x - p[0]) * k, 3); f.y = arr(p[1] + (f.y - p[1]) * k, 3);
   f.echelle *= k;
-  message(`Fond mis à l'échelle (×${fmt(k, 3)}). Tu peux décalquer les pièces.`);
-  cadrer(); rendre();
+  if (f.pdf) f.pdf.echelle = Math.round(f.echelle / metresParPixel({ ...f.pdf, echelle: 1 }));   // échelle du PDF tenue à jour
+  message(`Fond mis à l'échelle (×${fmt(k, 3)})${f.pdf ? `, soit environ 1/${f.pdf.echelle}` : ""}. Tu peux décalquer les pièces.`);
+  majFondOutils(); cadrer(); rendre();
 }
 
 // ---------------------------------------------------------------- clavier
@@ -2030,10 +2044,19 @@ async function ouvrir() {
 
 // ---------------------------------------------------------------- fond de plan
 let dxfCourant = null;          // DXF lu pendant cette séance : permet de rechoisir les calques sans le recharger
+let pdfCourant = null;          // PDF ouvert pendant cette séance : permet de changer de page
 function majFondOutils() {
   $("#fond-outils").hidden = !plan.fond;
   // le champ fichier est vidé après chaque import : on affiche ici ce qui est chargé
-  $("#fond-nom").textContent = plan.fond ? `Fond chargé : ${plan.fond.dxf ? plan.fond.dxf.nom + " (DXF)" : "image"}` : "";
+  $("#fond-nom").textContent = plan.fond ? `Fond chargé : ${plan.fond.dxf ? plan.fond.dxf.nom + " (DXF)"
+    : plan.fond.pdf ? `${plan.fond.pdf.nom} (PDF, page ${plan.fond.pdf.page}/${plan.fond.pdf.pages})` : "image"}` : "";
+  $("#fond-pdf").hidden = !(plan.fond && plan.fond.pdf);
+  if (plan.fond && plan.fond.pdf) {
+    $("#pdf-page").value = plan.fond.pdf.page;
+    $("#pdf-page").max = plan.fond.pdf.pages;
+    $("#pdf-page").disabled = !pdfCourant || plan.fond.pdf.pages < 2;   // changer de page demande le fichier (pas gardé dans le plan)
+    $("#pdf-echelle").value = plan.fond.pdf.echelle;
+  }
   if (plan.fond) $("#fond-opacite").value = plan.fond.opacite ?? 0.6;
   rendreCalquesDxf();
 }
@@ -2061,6 +2084,68 @@ function rendreCalquesDxf() {
     l.append(cb, ` ${c} (${dxfCourant.lu.calques[c].n})`);
     z.appendChild(l);
   }
+  const b = document.createElement("button");
+  b.id = "b-dxf-murs";
+  b.textContent = "🧱 Transformer les traits en murs et pièces";
+  b.title = "Cherche les murs dessinés en double trait sur les calques cochés, puis les pièces qu'ils ferment et leurs portes";
+  b.addEventListener("click", dxfEnMurs);
+  const aide = document.createElement("p");
+  aide.className = "aide";
+  aide.textContent = "Avant : ne laisse cochés que les calques des murs (décoche mobilier, cotes, hachures). "
+    + "Les pièces prennent le nom écrit dedans (SÉJOUR, CH. 1…). Un nouvel essai remplace le précédent sur cet étage "
+    + "(tes pièces tracées à la main sont gardées) ; Ctrl+Z pour annuler.";
+  t.after(b, aide);                       // en haut : la liste des calques peut être longue
+}
+// Les murs dessinés en double trait dans le DXF deviennent de vrais murs du plan, posés exactement sur le fond.
+function dxfEnMurs() {
+  let trouves;
+  try { trouves = detecterMurs(dxfCourant.lu, dxfCourant.visibles); } catch (err) { return message(err.message, 8000); }
+  if (!trouves.length) return message("Aucun mur trouvé : les murs doivent être dessinés en double trait (les deux faces). "
+    + "Vérifie que le calque des murs est coché, sinon décalque-les à la main.", 10000);
+  const k = plan.fond.echelle / dxfCourant.echelle;                // si le fond a été remis à l'échelle depuis
+  const P = ([x, y]) => [arr(plan.fond.x + (x - dxfCourant.gaucheM) * k, 3), arr(plan.fond.y + (dxfCourant.hautM - y) * k, 3)];
+  // pièces et ouvertures, calculées dans le repère du dessin (y vers le haut) puis posées sur le plan
+  const f = dxfCourant.lu.facteur;
+  const textes = dxfCourant.lu.textes.map((t) => ({ x: t.x * f, y: t.y * f, texte: t.texte }));
+  const auto = piecesDepuisMurs(trouves, textes);
+  memoriser();
+  const deCetEtage = (x) => x.dxf && x.niveau === niveau;
+  const avant = plan.murs.filter(deCetEtage).length;
+  plan.murs = plan.murs.filter((x) => !deCetEtage(x));
+  plan.pieces = plan.pieces.filter((x) => !deCetEtage(x));
+  plan.ouvertures = plan.ouvertures.filter((x) => !deCetEtage(x));
+  for (const w of trouves) plan.murs.push({ id: nid("m"), a: P(w.a), b: P(w.b), epaisseur: arr(w.ep * k, 2), niveau, dxf: true });
+  const aLaMain = plan.pieces.filter((x) => x.niveau === niveau);
+  let gardees = 0, nbP = 0;
+  for (const pc of auto.pieces) {
+    const points = pc.points.map(P);
+    if (aLaMain.some((m) => dans(centre(points), m.points) || dans(centre(m.points), points))) { gardees++; continue; }
+    plan.pieces.push({ id: nid("p"), nom: pc.nom, type: TYPES.includes(pc.type) ? pc.type : "Autre", niveau, points, dxf: true });
+    nbP++;
+  }
+  let nbO = 0;
+  for (const o of auto.ouvertures) {
+    const [a, b] = [P([o.x1, o.y1]), P([o.x2, o.y2])];
+    const mil = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    if (plan.ouvertures.some((x) => x.niveau === niveau && distance([(x.x1 + x.x2) / 2, (x.y1 + x.y2) / 2], mil) < 0.3)) continue;
+    plan.ouvertures.push({ id: nid("o"), genre: o.genre, ...(o.mode ? { mode: o.mode } : {}), x1: a[0], y1: a[1], x2: b[0], y2: b[1],
+                           sens: 1, niveau, dxf: true });
+    nbO++;
+  }
+  const eps = [...new Set(trouves.map((w) => Math.round(w.ep * k * 100)))].sort((x, y) => x - y).join(", ");
+  const total = trouves.reduce((t, w) => t + Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) * k, 0);
+  message(`${trouves.length} murs (${fmt(total, 1)} m, épaisseurs : ${eps} cm), ${nbP} pièce(s) et ${nbO} ouverture(s) créés`
+    + `${avant ? " à la place de l'essai précédent" : ""}${gardees ? ` ; ${gardees} pièce(s) déjà tracée(s) à la main gardée(s)` : ""}. `
+    + "Vérifie les noms et les types des pièces. Ctrl+Z pour annuler.", 14000);
+  modifie = true;
+  rendre();
+}
+// Coin haut-gauche d'un nouveau fond : à droite de ce qui est déjà dessiné (2 m d'écart), pour ne pas être caché sous les pièces
+function placeLibre() {
+  const pts = [];
+  for (const pc of plan.pieces) pts.push(...pc.points);
+  for (const m of plan.murs || []) pts.push(m.a, m.b);
+  return [pts.length ? Math.max(...pts.map((q) => q[0])) + 2 : 0, pts.length ? Math.min(...pts.map((q) => q[1])) : 0];
 }
 // Dessine le DXF avec les calques choisis et le pose en fond, à la bonne échelle (1 unité du dessin = facteur mètres).
 function appliquerDxf(visibles, nouveau, nom) {
@@ -2069,12 +2154,7 @@ function appliquerDxf(visibles, nouveau, nom) {
   if (donnees.length > 20 * 1024 * 1024) throw new Error("Dessin trop lourd : décoche des calques (hachures, mobilier, cotes).");
   memoriser();
   if (nouveau) {
-    // posé à droite de ce qui est déjà dessiné (2 m d'écart) pour ne pas être caché sous les pièces
-    const pts = [];
-    for (const pc of plan.pieces) pts.push(...pc.points);
-    for (const m of plan.murs || []) pts.push(m.a, m.b);
-    const x = pts.length ? Math.max(...pts.map((q) => q[0])) + 2 : 0;
-    const y = pts.length ? Math.min(...pts.map((q) => q[1])) : 0;
+    const [x, y] = placeLibre();
     plan.fond = { donnees, largeur: r.largeur, hauteur: r.hauteur, x: arr(x, 2), y: arr(y, 2), echelle: r.echelle, opacite: 0.8,
                   dxf: { nom, unite: dxfCourant.lu.unite, devinee: dxfCourant.lu.devinee } };
   } else {
@@ -2107,7 +2187,7 @@ function importerDxf(fichier) {
       const taille = `${fmt(r.largeurM, 1)} × ${fmt(r.hauteurM, 1)} m`;
       message(lu.devinee
         ? `DXF importé (${taille}). L'unité n'était pas indiquée : j'ai supposé des ${lu.unite}. Vérifie une cote connue avec l'outil Mesure, sinon « Mettre à l'échelle ».`
-        : `DXF importé à l'échelle (${taille}, unités : ${lu.unite}). Décalque tes murs par-dessus.`, 10000);
+        : `DXF importé à l'échelle (${taille}, unités : ${lu.unite}). Clique « Transformer les traits en murs » ou décalque-les à la main.`, 10000);
       if (lu.tronque) message("Dessin très chargé : une partie des traits n'a pas été reprise. Décoche les calques inutiles.", 8000);
     } catch (err) {
       message("Import DXF impossible : " + err.message, 8000);
@@ -2118,7 +2198,8 @@ function importerDxf(fichier) {
 $("#fichier-fond").addEventListener("change", (e) => {
   const f = e.target.files[0];
   if (!f) return;
-  if (/\.(dxf|dwg)$/i.test(f.name)) { importerDxf(f); e.target.value = ""; return; }   // vidé pour pouvoir réimporter le même fichier
+  if (/\.(dxf|dwg)$/i.test(f.name)) { pdfCourant = null; importerDxf(f); e.target.value = ""; return; }   // vidé pour pouvoir réimporter le même fichier
+  if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") { dxfCourant = null; importerPdf(f); e.target.value = ""; return; }
   const lecteur = new FileReader();
   lecteur.onload = () => {
     const img = new Image();
@@ -2129,7 +2210,7 @@ $("#fichier-fond").addEventListener("change", (e) => {
       c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
       memoriser();
-      dxfCourant = null;
+      dxfCourant = null; pdfCourant = null;
       plan.fond = { donnees: c.toDataURL("image/jpeg", 0.85), largeur: c.width, hauteur: c.height,
                     x: 0, y: 0, echelle: 12 / c.width, opacite: 0.6 };
       majFondOutils(); cadrer(); rendre();
@@ -2142,7 +2223,86 @@ $("#fichier-fond").addEventListener("change", (e) => {
 });
 $("#fond-opacite").addEventListener("input", (e) => { if (plan.fond) { plan.fond.opacite = +e.target.value; modifie = true; rendre(); } });
 $("#b-calibrer").addEventListener("click", () => { choisirOutil("selection"); calibrage = {}; message("Clique le premier point sur le scan.", 0); });
-$("#b-retirer-fond").addEventListener("click", () => { memoriser(); plan.fond = null; dxfCourant = null; majFondOutils(); rendre(); });
+$("#b-retirer-fond").addEventListener("click", () => { memoriser(); plan.fond = null; dxfCourant = null; pdfCourant = null; majFondOutils(); rendre(); });
+
+// ---------------------------------------------------------------- fond PDF (pdf.js, chargé seulement quand il sert)
+const ECHELLE_PDF = /(?:[ée]chelle|ech\.?)\s*:?\s*1\s*[\/:]\s*(\d{1,4})\b|\b1\s*[\/:]\s*(20|25|50|75|100|125|150|200|250|500)\b/i;
+let pdfjs = null;
+async function chargerPdfjs() {
+  if (!pdfjs) {
+    pdfjs = await import("./pdfjs/pdf.min.mjs");
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL("./pdfjs/pdf.worker.min.mjs", import.meta.url).href;
+  }
+  return pdfjs;
+}
+// Échelle écrite sur la page (« Échelle 1/100 », « 1:50 »…), ou null
+async function echelleLue(page) {
+  try {
+    const t = (await page.getTextContent()).items.map((x) => x.str).join(" ");
+    const m = t.match(ECHELLE_PDF);
+    const n = m && +(m[1] || m[2]);
+    return n >= 10 && n <= 1000 ? n : null;
+  } catch (err) { return null; }
+}
+async function rendrePagePdf(numero, nouveau) {
+  const page = await pdfCourant.doc.getPage(numero);
+  const base = page.getViewport({ scale: 1 });                       // en points (1/72 de pouce)
+  const zoom = Math.min(200 / 72, 4000 / Math.max(base.width, base.height));
+  const vue = page.getViewport({ scale: zoom });
+  const c = document.createElement("canvas");
+  c.width = Math.ceil(vue.width); c.height = Math.ceil(vue.height);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+  await page.render({ canvasContext: ctx, viewport: vue }).promise;
+  const lue = await echelleLue(page);
+  const echelle = lue || (nouveau ? 100 : plan.fond.pdf.echelle);
+  const donnees = c.toDataURL("image/png");
+  if (donnees.length > 20 * 1024 * 1024) throw new Error("page trop lourde à afficher.");
+  memoriser();
+  const pdf = { nom: pdfCourant.nom, page: numero, pages: pdfCourant.doc.numPages, echelle, ptParPx: 1 / zoom };
+  const [x, y] = nouveau ? placeLibre() : [plan.fond.x, plan.fond.y];
+  plan.fond = { donnees, largeur: c.width, hauteur: c.height, x: arr(x, 2), y: arr(y, 2),
+                echelle: metresParPixel(pdf), opacite: nouveau ? 0.8 : plan.fond.opacite, pdf };
+  modifie = true;
+  majFondOutils(); if (nouveau) cadrer(); rendre();
+  const taille = `${fmt(c.width * plan.fond.echelle, 1)} × ${fmt(c.height * plan.fond.echelle, 1)} m`;
+  message(lue ? `PDF posé à l'échelle 1/${lue} lue sur le plan (${taille}). Vérifie une cote connue avec l'outil Mesure.`
+              : `PDF posé à l'échelle 1/${echelle} (${taille}) : je n'ai pas trouvé l'échelle écrite sur le plan. `
+                + "Corrige « Échelle du plan » ou utilise « Mettre à l'échelle » avec une cote connue.", 12000);
+}
+// 1 point = 25,4/72 mm sur le papier ; à l'échelle 1/N, 1 mm de papier = N mm en vrai
+const metresParPixel = (pdf) => pdf.ptParPx * 25.4 / 72 / 1000 * pdf.echelle;
+function importerPdf(fichier) {
+  const lecteur = new FileReader();
+  lecteur.onload = async () => {
+    try {
+      const lib = await chargerPdfjs();
+      const doc = await lib.getDocument({ data: new Uint8Array(lecteur.result), isEvalSupported: false }).promise;
+      pdfCourant = { doc, nom: fichier.name.slice(0, 80) };
+      await rendrePagePdf(1, true);
+      if (doc.numPages > 1) message(`PDF de ${doc.numPages} pages : la page 1 est affichée, choisis-en une autre dans « Page du PDF ».`, 8000);
+    } catch (err) {
+      pdfCourant = null;
+      message("Import PDF impossible : " + (err.message || err), 8000);
+    }
+  };
+  lecteur.readAsArrayBuffer(fichier);
+}
+$("#pdf-page").addEventListener("change", async (e) => {
+  const n = Math.round(+e.target.value);
+  if (!pdfCourant || !plan.fond || !plan.fond.pdf || n < 1 || n > pdfCourant.doc.numPages) return majFondOutils();
+  try { await rendrePagePdf(n, false); } catch (err) { message("Page impossible à afficher : " + (err.message || err), 8000); }
+});
+$("#pdf-echelle").addEventListener("change", (e) => {
+  const n = +e.target.value;
+  if (!plan.fond || !plan.fond.pdf || !(n >= 1 && n <= 10000)) return majFondOutils();
+  memoriser();
+  plan.fond.pdf.echelle = n;
+  plan.fond.echelle = metresParPixel(plan.fond.pdf);                // le coin haut-gauche reste en place
+  modifie = true;
+  majFondOutils(); rendre();
+  message(`Échelle du PDF : 1/${n} (${fmt(plan.fond.largeur * plan.fond.echelle, 1)} m de large).`, 5000);
+});
 
 // ---------------------------------------------------------------- export
 function svgPourExport() {

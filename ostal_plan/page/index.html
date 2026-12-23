@@ -169,14 +169,19 @@
       <div id="iso-parois"></div>
     </details>
     <details>
-      <summary>Fond de plan (photo, scan ou DXF)</summary>
-      <input id="fichier-fond" type="file" accept="image/png,image/jpeg,.dxf,.dwg">
+      <summary>Fond de plan (photo, scan, PDF ou DXF)</summary>
+      <input id="fichier-fond" type="file" accept="image/png,image/jpeg,application/pdf,.pdf,.dxf,.dwg">
       <p id="fond-nom" class="aide"></p>
-      <p class="aide">Un DXF (AutoCAD, LibreCAD, plan d'architecte…) est posé directement à la bonne échelle. Un DWG doit d'abord être enregistré en DXF.</p>
+      <p class="aide">Un DXF (AutoCAD, LibreCAD, plan d'architecte…) est posé directement à la bonne échelle. Un PDF est mis à l'échelle écrite sur le plan (1/100…). Un DWG doit d'abord être enregistré en DXF.</p>
       <div id="fond-outils" hidden>
         <label>Opacité <input id="fond-opacite" type="range" min="0.1" max="1" step="0.05" value="0.6"></label>
         <button id="b-calibrer" title="Cliquer deux points du scan dont tu connais la distance réelle">📐 Mettre à l'échelle</button>
         <label class="case"><input id="fond-verrou" type="checkbox" checked> Fond verrouillé</label>
+        <div id="fond-pdf" hidden>
+          <label>Page du PDF <input id="pdf-page" type="number" min="1" step="1" value="1"></label>
+          <label>Échelle du plan : 1 / <input id="pdf-echelle" type="number" min="1" step="1" value="100"></label>
+          <p class="aide">Échelle écrite dans le cartouche du plan (1/100, 1/50…). Vérifie ensuite une cote connue avec l'outil Mesure.</p>
+        </div>
         <button id="b-retirer-fond">Retirer le fond</button>
         <div id="fond-calques" hidden></div>
       </div>
@@ -316,7 +321,8 @@
     <li><b>Vue</b> : molette pour zoomer, clic droit ou clic molette (ou Espace + glisser) pour déplacer la vue.</li>
     <li><b>Fond de plan</b> : importer la photo ou le scan, « Mettre à l'échelle » en cliquant deux points dont tu connais la
       distance, puis décalquer les pièces par-dessus.</li>
-    <li><b>Plan DXF</b> (AutoCAD, LibreCAD, plan d'architecte) : dans « Fond de plan », choisis le fichier .dxf. Il est posé directement à la bonne échelle ; décoche les calques qui gênent (cotes, hachures, mobilier), puis décalque tes murs. Un .dwg doit d'abord être enregistré en DXF depuis le logiciel de dessin.</li>
+    <li><b>Plan DXF</b> (AutoCAD, LibreCAD, plan d'architecte) : dans « Fond de plan », choisis le fichier .dxf. Il est posé directement à la bonne échelle ; décoche les calques qui gênent (cotes, hachures, mobilier), puis clique « 🧱 Transformer les traits en murs et pièces » : les murs dessinés en double trait deviennent de vrais murs, avec leur épaisseur, les pièces qu'ils ferment sont créées (avec le nom écrit dedans : SÉJOUR, CH. 1…) et les trous des murs deviennent des portes ou des baies. Un .dwg doit d'abord être enregistré en DXF depuis le logiciel de dessin.</li>
+    <li><b>Plan PDF</b> (plan de permis, plan d'architecte) : dans « Fond de plan », choisis le fichier .pdf. Il est posé à l'échelle écrite sur le plan (1/100, 1/50…) quand Ostal Plan la trouve, sinon à 1/100 : corrige « Échelle du plan » si besoin, puis vérifie une cote avec l'outil Mesure. Choisis la page s'il y en a plusieurs.</li>
     <li><b>Niveaux</b> : barre au-dessus du plan ; « ➕ Étage » ou « ➕ Sous-sol », puis dessiner sur ce niveau. Le niveau
       du dessous apparaît en transparence pour superposer les murs. L'<b>escalier</b> et la <b>trappe de combles</b> sont dans les repères : la trappe se pose au plafond du niveau où elle s'ouvre, et son arrivée s'affiche en pointillés au niveau du dessus.</li>
     <li><b>Câble</b> : tracer le chemin d'un circuit depuis le tableau (clic à chaque coude, double-clic sur l'appareil pour

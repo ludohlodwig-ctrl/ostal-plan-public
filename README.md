@@ -136,6 +136,33 @@ ou venant d'une autre page web. Content-Security-Policy stricte (aucun script ni
 
 `.venv\Scripts\python -m unittest discover -s tests`
 
+## Nouveautés 0.33.0 : pièces et portes trouvées dans le DXF
+
+- Le bouton devient **🧱 Transformer les traits en murs et pièces** : en plus des murs, chaque zone fermée par les
+  murs devient une pièce, nommée d'après le texte écrit dedans (« SEJOUR 42 m2 » → Séjour, type Séjour ;
+  « CH. 1 » → Chambre ; SDB, WC, DGT, CELLIER… reconnus), sinon « Pièce 1, 2… ».
+- Les trous entre deux murs alignés deviennent des ouvertures : porte jusqu'à 1,30 m, baie au-delà en façade,
+  passage sans porte au-delà à l'intérieur.
+- Les pièces tracées à la main sur cet étage sont gardées (pas de doublon).
+- Propriétés d'une pièce : en plus de la surface à l'axe des murs, la **surface au sol entre les murs**.
+
+## Nouveautés 0.32.0 : plan PDF en fond
+
+- « Fond de plan » accepte un **PDF** (plan de permis, plan d'architecte). Il est posé à l'échelle écrite sur le
+  plan (« Échelle 1/100 », « 1:50 »…) quand Ostal Plan la trouve, sinon à 1/100.
+- « Échelle du plan : 1 / … » pour la corriger, « Page du PDF » pour choisir la page (plans de plusieurs pages).
+  « Mettre à l'échelle » fonctionne aussi et tient l'échelle à jour.
+- L'affichage du PDF utilise pdf.js (Mozilla, licence Apache 2.0), fourni avec Ostal Plan : rien à installer.
+
+## Nouveautés 0.31.0 : les traits du DXF deviennent des murs
+
+- Dans « Fond de plan », après l'import d'un DXF : bouton **🧱 Transformer les traits en murs**. Les murs dessinés en
+  double trait (leurs deux faces) deviennent de vrais murs du plan, posés exactement sur le fond, avec leur épaisseur.
+- Les portes restent ouvertes, les angles et les cloisons en T sont raccordés, un doublage ou un vitrage dessiné
+  dans l'épaisseur est compté avec le mur, un petit élément isolé (meuble) est écarté.
+- Ne laisser cochés que les calques des murs avant de cliquer. Un nouvel essai remplace les murs du précédent
+  sur cet étage ; Ctrl+Z annule.
+
 ## Nouveautés 0.30.1
 
 - Le DXF importé est posé à droite de ce qui est déjà dessiné (2 m d'écart) au lieu de se cacher sous les pièces, et la vue s'ajuste pour montrer les deux.

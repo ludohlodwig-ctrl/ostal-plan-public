@@ -1,0 +1,2 @@
+pdf.js 4.10.38 (Mozilla, licence Apache 2.0, voir LICENSE) : sert à afficher un plan PDF en fond de plan.
+https://github.com/mozilla/pdf.js

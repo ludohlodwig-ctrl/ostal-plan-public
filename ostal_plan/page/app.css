@@ -232,5 +232,7 @@ dialog fieldset { border: 1px solid var(--bord); border-radius: 6px; margin: 8px
 /* Fond de plan DXF : aide et liste des calques */
 #fond-calques { max-height: 220px; overflow-y: auto; margin-top: 6px; }
 #fond-calques label.case { display: block; font-size: 13px; }
+#fond-pdf label { display: block; margin: 4px 0; }
+#fond-pdf p.aide { font-size: 12px; color: var(--doux, #666); margin: 4px 0; }
 details > p.aide, #fond-calques p.aide { font-size: 12px; color: var(--doux, #666); margin: 4px 0; }
 #fond-nom { font-weight: 600; color: var(--texte, #222); }

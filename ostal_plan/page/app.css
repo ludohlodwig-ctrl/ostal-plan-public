@@ -229,3 +229,8 @@ dialog fieldset { border: 1px solid var(--bord); border-radius: 6px; margin: 8px
 #iso-parois .iso-resume { margin: 2px 0 6px; font-size: 12px; color: var(--doux); }
 #iso-parois .iso-resume.probleme { color: #b3261e; }
 #iso-parois .iso-mention { font-size: 0.85em; color: #6b5a00; background: #fff8d6; border-radius: 4px; padding: 4px 6px; margin: 6px 0; }
+/* Fond de plan DXF : aide et liste des calques */
+#fond-calques { max-height: 220px; overflow-y: auto; margin-top: 6px; }
+#fond-calques label.case { display: block; font-size: 13px; }
+details > p.aide, #fond-calques p.aide { font-size: 12px; color: var(--doux, #666); margin: 4px 0; }
+#fond-nom { font-weight: 600; color: var(--texte, #222); }

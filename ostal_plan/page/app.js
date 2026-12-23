@@ -10,6 +10,7 @@ import { ISOLANTS, SUPPORTS_MUR, SUPPORTS_SOL, TOITS, MENUISERIES, PORTES, VENTI
 import { verifierVolumes, VOLUMES, verifierHauteurs, hauteurDe, metres, csvMetres, htmlMetres, chauffage, htmlChauffage,
          ISOLATIONS, CLIMATS } from "./travaux.js";
 import { fichesAraignees, htmlFiches } from "./araignees.js";
+import { lireDxf, svgDxf, donneesSvg, formatDessin } from "./dxf.js";
 import { circuitsPrises, htmlBranchements, circuitsSpeciaux, htmlSpeciaux } from "./branchements.js";
 import { calculerPlomberie, htmlPlomberie, calculerPluie, htmlPluie, PLUIE, htmlPlomberieSchemas, TRAITEMENT } from "./plomberie.js";
 import { DESCENTE, profil as profilDescente, emprise as empriseDescente, point as pointDescente, echantillons as echantillonsDescente,
@@ -2028,13 +2029,96 @@ async function ouvrir() {
 }
 
 // ---------------------------------------------------------------- fond de plan
+let dxfCourant = null;          // DXF lu pendant cette séance : permet de rechoisir les calques sans le recharger
 function majFondOutils() {
   $("#fond-outils").hidden = !plan.fond;
+  // le champ fichier est vidé après chaque import : on affiche ici ce qui est chargé
+  $("#fond-nom").textContent = plan.fond ? `Fond chargé : ${plan.fond.dxf ? plan.fond.dxf.nom + " (DXF)" : "image"}` : "";
   if (plan.fond) $("#fond-opacite").value = plan.fond.opacite ?? 0.6;
+  rendreCalquesDxf();
+}
+function rendreCalquesDxf() {
+  const z = $("#fond-calques");
+  vider(z);
+  z.hidden = !(dxfCourant && plan.fond && plan.fond.dxf);
+  if (z.hidden) return;
+  const t = document.createElement("p");
+  t.className = "aide";
+  t.textContent = `Calques du DXF (${plan.fond.dxf.nom}) : décoche ceux qui gênent (cotes, hachures, mobilier…).`;
+  z.appendChild(t);
+  const noms = Object.keys(dxfCourant.lu.calques).filter((c) => dxfCourant.lu.calques[c].n > 0).sort((a, b) => a.localeCompare(b));
+  for (const c of noms) {
+    const l = document.createElement("label");
+    l.className = "case";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = dxfCourant.visibles.has(c);
+    cb.addEventListener("change", () => {
+      const v = new Set(dxfCourant.visibles);
+      if (cb.checked) v.add(c); else v.delete(c);
+      try { appliquerDxf(v, false); } catch (err) { cb.checked = !cb.checked; message(err.message, 5000); }
+    });
+    l.append(cb, ` ${c} (${dxfCourant.lu.calques[c].n})`);
+    z.appendChild(l);
+  }
+}
+// Dessine le DXF avec les calques choisis et le pose en fond, à la bonne échelle (1 unité du dessin = facteur mètres).
+function appliquerDxf(visibles, nouveau, nom) {
+  const r = svgDxf(dxfCourant.lu, visibles);
+  const donnees = donneesSvg(r.svg);
+  if (donnees.length > 20 * 1024 * 1024) throw new Error("Dessin trop lourd : décoche des calques (hachures, mobilier, cotes).");
+  memoriser();
+  if (nouveau) {
+    // posé à droite de ce qui est déjà dessiné (2 m d'écart) pour ne pas être caché sous les pièces
+    const pts = [];
+    for (const pc of plan.pieces) pts.push(...pc.points);
+    for (const m of plan.murs || []) pts.push(m.a, m.b);
+    const x = pts.length ? Math.max(...pts.map((q) => q[0])) + 2 : 0;
+    const y = pts.length ? Math.min(...pts.map((q) => q[1])) : 0;
+    plan.fond = { donnees, largeur: r.largeur, hauteur: r.hauteur, x: arr(x, 2), y: arr(y, 2), echelle: r.echelle, opacite: 0.8,
+                  dxf: { nom, unite: dxfCourant.lu.unite, devinee: dxfCourant.lu.devinee } };
+  } else {
+    // le coin haut-gauche bouge quand l'emprise change : on recale pour que le dessin reste à sa place
+    const k = plan.fond.echelle / dxfCourant.echelle;           // si l'utilisateur a remis à l'échelle depuis
+    plan.fond.x += (r.gaucheM - dxfCourant.gaucheM) * k;
+    plan.fond.y += (dxfCourant.hautM - r.hautM) * k;
+    Object.assign(plan.fond, { donnees, largeur: r.largeur, hauteur: r.hauteur, echelle: r.echelle * k });
+  }
+  dxfCourant = { ...dxfCourant, visibles, gaucheM: r.gaucheM, hautM: r.hautM, echelle: r.echelle };
+  modifie = true;
+  majFondOutils(); rendre();
+  return r;
+}
+function importerDxf(fichier) {
+  const lecteur = new FileReader();
+  lecteur.onload = () => {
+    const octets = new Uint8Array(lecteur.result);
+    const format = formatDessin(octets);
+    if (format === "dwg") return message("Fichier DWG : ce format est fermé. Dans ton logiciel de dessin, fais « Enregistrer sous » → DXF, puis importe le DXF.", 10000);
+    if (format === "dxf-binaire") return message("DXF binaire non pris en charge : enregistre-le en DXF « ASCII » (texte).", 10000);
+    let texte = new TextDecoder("utf-8").decode(octets);
+    if (texte.includes("\uFFFD")) texte = new TextDecoder("windows-1252").decode(octets);   // anciens DXF en ANSI
+    try {
+      const lu = lireDxf(texte);
+      const visibles = new Set(Object.keys(lu.calques).filter((c) => lu.calques[c].visible && lu.calques[c].n > 0));
+      dxfCourant = { lu, visibles };
+      const r = appliquerDxf(visibles, true, fichier.name.slice(0, 80));
+      cadrer(); rendre();
+      const taille = `${fmt(r.largeurM, 1)} × ${fmt(r.hauteurM, 1)} m`;
+      message(lu.devinee
+        ? `DXF importé (${taille}). L'unité n'était pas indiquée : j'ai supposé des ${lu.unite}. Vérifie une cote connue avec l'outil Mesure, sinon « Mettre à l'échelle ».`
+        : `DXF importé à l'échelle (${taille}, unités : ${lu.unite}). Décalque tes murs par-dessus.`, 10000);
+      if (lu.tronque) message("Dessin très chargé : une partie des traits n'a pas été reprise. Décoche les calques inutiles.", 8000);
+    } catch (err) {
+      message("Import DXF impossible : " + err.message, 8000);
+    }
+  };
+  lecteur.readAsArrayBuffer(fichier);
 }
 $("#fichier-fond").addEventListener("change", (e) => {
   const f = e.target.files[0];
   if (!f) return;
+  if (/\.(dxf|dwg)$/i.test(f.name)) { importerDxf(f); e.target.value = ""; return; }   // vidé pour pouvoir réimporter le même fichier
   const lecteur = new FileReader();
   lecteur.onload = () => {
     const img = new Image();
@@ -2045,6 +2129,7 @@ $("#fichier-fond").addEventListener("change", (e) => {
       c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
       memoriser();
+      dxfCourant = null;
       plan.fond = { donnees: c.toDataURL("image/jpeg", 0.85), largeur: c.width, hauteur: c.height,
                     x: 0, y: 0, echelle: 12 / c.width, opacite: 0.6 };
       majFondOutils(); cadrer(); rendre();
@@ -2057,7 +2142,7 @@ $("#fichier-fond").addEventListener("change", (e) => {
 });
 $("#fond-opacite").addEventListener("input", (e) => { if (plan.fond) { plan.fond.opacite = +e.target.value; modifie = true; rendre(); } });
 $("#b-calibrer").addEventListener("click", () => { choisirOutil("selection"); calibrage = {}; message("Clique le premier point sur le scan.", 0); });
-$("#b-retirer-fond").addEventListener("click", () => { memoriser(); plan.fond = null; majFondOutils(); rendre(); });
+$("#b-retirer-fond").addEventListener("click", () => { memoriser(); plan.fond = null; dxfCourant = null; majFondOutils(); rendre(); });
 
 // ---------------------------------------------------------------- export
 function svgPourExport() {

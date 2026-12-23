@@ -34,6 +34,7 @@ Python 3.11 ou plus, sans aucune bibliothèque à installer.
 - **Sélection** : modifier à droite (nom, type, largeur, profondeur, circuit…), glisser pour déplacer, tirer les coins
   d'une pièce ; Suppr pour effacer ; Ctrl+Z / Ctrl+Y ; molette = zoom, clic droit ou Espace + glisser = déplacement.
 - **Fond de plan** : photo ou scan, « Mettre à l'échelle » (deux points + distance réelle), opacité, puis décalquer.
+- **Import DXF** : un plan DXF (AutoCAD, LibreCAD, architecte) se pose en fond **directement à la bonne échelle**, avec le choix des calques à afficher. Le DWG doit être enregistré en DXF avant.
 - **Vue 3D** : murs à la hauteur sous plafond, portes et fenêtres découpées, symboles à leur hauteur de pose.
 - **Exporter** : PNG, SVG, impression / PDF.
 
@@ -134,6 +135,19 @@ ou venant d'une autre page web. Content-Security-Policy stricte (aucun script ni
 ## Tests
 
 `.venv\Scripts\python -m unittest discover -s tests`
+
+## Nouveautés 0.30.1
+
+- Le DXF importé est posé à droite de ce qui est déjà dessiné (2 m d'écart) au lieu de se cacher sous les pièces, et la vue s'ajuste pour montrer les deux.
+- Sous le bouton de fichier, « Fond chargé : nom du fichier » indique ce qui est en fond.
+
+## Nouveautés 0.30.0 : import DXF
+
+- **Fond de plan → fichier .dxf** : le dessin est lu dans le navigateur (rien n'est envoyé) et posé à la bonne échelle grâce aux unités du fichier (mm, cm, m…). Si le fichier n'indique pas d'unité, elle est devinée d'après la taille, et un message invite à vérifier une cote.
+- Lignes, polylignes (avec arcs), cercles, arcs, ellipses, splines (approchées), textes, blocs (portes, fenêtres…) et cotations. Les hachures, l'espace papier, les calques éteints ou gelés et les traits perdus loin du dessin sont écartés.
+- **Liste des calques** sous le fond : décocher les cotes, hachures ou meubles pour y voir clair ; le dessin reste en place.
+- DWG et DXF binaire : message expliquant d'enregistrer en DXF texte.
+- Étape suivante prévue : transformer les traits du DXF en vrais murs.
 
 ## Nouveautés 0.29.1
 

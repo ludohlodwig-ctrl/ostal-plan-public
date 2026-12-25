@@ -34,7 +34,7 @@ console.log(JSON.stringify({ noms: c.map((x) => x.nom), ordre: ch.ordre.map((o) 
 @unittest.skipUnless(shutil.which("node"), "Node n'est pas installé")
 class Branchements(unittest.TestCase):
     def test_circuits_de_prises_et_fiches(self):
-        r = json.loads(subprocess.run(["node", "--input-type=module", "-e", SCRIPT % MODULE], capture_output=True, text=True,
+        r = json.loads(subprocess.run(["node", "--input-type=module", "-e", SCRIPT % MODULE], capture_output=True, text=True, encoding="utf-8",
                                       check=True, timeout=30).stdout)
         self.assertEqual(r["noms"], ["Cuisine", "Prises chambre", "Séjour"])     # même circuit malgré casse et espaces
         self.assertEqual(r["ordre"], ["b", "c", "a"])                            # du tableau, la plus proche à chaque fois

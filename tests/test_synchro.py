@@ -184,14 +184,14 @@ def test_renommer_une_piece_dans_le_plan_la_renomme_dans_ostal_tableau():
             "symboles": [{"id": f"s{i}", "genre": "prise", "x": 1 + i * 0.5, "y": 0.2, "niveau": "n0", "circuit": ""} for i in range(3)]}
     plan, projet = synchro.synchroniser(plan, None, "Essai")
     assert [r["Pièce"] for r in projet["pieces"]] == ["Chambre 1"]
-    plan["pieces"][0]["nom"] = "Chambre Emma"
+    plan["pieces"][0]["nom"] = "Chambre Léa"
     ap = synchro.apercu(plan, dict(projet, _id="Essai"))
     assert ap["changements"] == []                      # simple renommage : rien à ajouter ni retirer
     plan2, projet2 = synchro.synchroniser(plan, projet, "Essai")
-    assert [r["Pièce"] for r in projet2["pieces"]] == ["Chambre Emma"]
-    assert {r["Pièce"] for r in projet2["besoins"]} == {"Chambre Emma"}
+    assert [r["Pièce"] for r in projet2["pieces"]] == ["Chambre Léa"]
+    assert {r["Pièce"] for r in projet2["besoins"]} == {"Chambre Léa"}
     assert not any(s.get("a_placer") for s in plan2["symboles"])
-    assert plan2["sync"]["noms"] == {"pc1": "Chambre Emma"}
+    assert plan2["sync"]["noms"] == {"pc1": "Chambre Léa"}
 
 
 def test_longueur_de_l_eclairage_par_l_araignee_des_combles():

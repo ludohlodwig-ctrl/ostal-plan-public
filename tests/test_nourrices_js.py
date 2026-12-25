@@ -29,7 +29,7 @@ console.log(JSON.stringify({ principale: r.nourrice.id, points: r.points.map((p)
 class Nourrices(unittest.TestCase):
     def test_deux_nourrices_et_chauffe_eau_sur_place(self):
         sortie = subprocess.run(["node", "--input-type=module", "-e", SCRIPT % (PAGE / "plomberie.js").as_uri()],
-                                capture_output=True, text=True, check=True, timeout=30).stdout
+                                capture_output=True, text=True, encoding="utf-8", check=True, timeout=30).stdout
         r = json.loads(sortie)
         self.assertEqual(r["principale"], "n1")                                     # celle du filtre
         pts = {p[0]: p[1:] for p in r["points"]}

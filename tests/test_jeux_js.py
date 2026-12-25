@@ -15,7 +15,7 @@ const CAT = { plateforme_jeu: { nom: "Plate-forme de jeu en mousse (…)", haute
   toboggan_jeu: { nom: "Toboggan en mousse à rebords", hauteur: 0.5, jeu: true },
   tapis_jeu: { nom: "Tapis amortissant (…)", hauteur: 0.04, jeu: true },
   armoire: { nom: "Armoire", hauteur: 2 } };
-const base = () => ({ niveaux: [{ id: "n0" }], pieces: [{ id: "c", nom: "Chambre Emma", points: sq(0, 0, 4, 4.5) }], meubles: [
+const base = () => ({ niveaux: [{ id: "n0" }], pieces: [{ id: "c", nom: "Chambre Léa", points: sq(0, 0, 4, 4.5) }], meubles: [
   { id: "p", genre: "plateforme_jeu", x: 1.2, y: 1.0, largeur: 1.4, profondeur: 1.2, angle: 0 },
   { id: "e", genre: "escalier_jeu", x: 0.8, y: 2.0, largeur: 0.6, profondeur: 0.8, angle: 0 },
   { id: "t", genre: "toboggan_jeu", x: 1.6, y: 2.35, largeur: 0.6, profondeur: 1.5, angle: 0 },
@@ -62,7 +62,7 @@ class CoinDeJeu(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "essai.mjs"
             f.write_text(SCRIPT % PAGE.as_uri(), encoding="utf-8")
-            r = subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=60)
+            r = subprocess.run(["node", str(f)], capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("OK", r.stdout)
 

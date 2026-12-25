@@ -37,7 +37,7 @@ class Dxf(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         src = SCRIPT % (MODULE, json.dumps(str(ICI / "dxf_exemples")))
-        out = subprocess.run(["node", "--input-type=module", "-e", src], capture_output=True, text=True, timeout=60)
+        out = subprocess.run(["node", "--input-type=module", "-e", src], capture_output=True, text=True, encoding="utf-8", timeout=60)
         if out.returncode:
             raise AssertionError(out.stderr)
         cls.r = json.loads(out.stdout)

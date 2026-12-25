@@ -370,7 +370,7 @@ export function detecterMurs(lu, calquesVisibles = null, o = {}) {
   for (const w of segM) {
     for (const bout of ["a", "b"]) {
       const E = w[bout];
-      let mieux = null, dMieux = Infinity;
+      let mieux = null, dMieux = Infinity, appui = null;
       for (const v of segM) {
         if (v === w) continue;
         let da = Math.abs(Math.atan2(w.m.uy, w.m.ux) - Math.atan2(v.m.uy, v.m.ux)) % Math.PI;
@@ -379,18 +379,21 @@ export function detecterMurs(lu, calquesVisibles = null, o = {}) {
         const I = intersection(w.a, w.b, v.a, v.b);
         if (!I) continue;
         const tI = (I[0] - w.m.cx) * w.m.ux + (I[1] - w.m.cy) * w.m.uy;    // on prolonge, on ne raccourcit (presque) pas
-        if (bout === "a" ? tI > w.m.t0 + 0.03 : tI < w.m.t1 - 0.03) continue;
+        const recul = Math.max(0.03, w.m.ep / 2 + 0.01);                   // faces qui dépassent dans le mur rejoint
+        if (bout === "a" ? tI > w.m.t0 + recul : tI < w.m.t1 - recul) continue;
         const dE = Math.hypot(I[0] - E[0], I[1] - E[1]);
         if (dE > Math.max(w.m.ep, v.m.ep) / 2 + 0.1) continue;
         const tv = (I[0] - v.m.cx) * v.m.ux + (I[1] - v.m.cy) * v.m.uy;   // I doit tomber sur l'autre mur (ou tout près)
         if (tv < v.m.t0 - w.m.ep / 2 - 0.1 || tv > v.m.t1 + w.m.ep / 2 + 0.1) continue;
-        if (dE < dMieux) { dMieux = dE; mieux = I; }
+        if (dE < dMieux) { dMieux = dE; mieux = I; appui = v; }
       }
-      if (mieux) { w[bout + "2"] = mieux; w.lie = (w.lie || 0) + 1; }
+      if (mieux) { w[bout + "2"] = mieux; w.lie = (w.lie || 0) + 1; (appui.cloisons ||= []).push(w); }
     }
   }
-  // un « mur » isolé et court, raccordé à rien, est presque toujours un meuble ou un détail : on l'écarte
-  return segM.filter((w) => w.lie || w.m.t1 - w.m.t0 >= 2)
+  // un « mur » isolé et court, raccordé à rien, est presque toujours un meuble ou un détail : on l'écarte ; mais le bout de
+  // mur entre deux portes, sur lequel s'appuie une vraie cloison (longue, ou tenue aussi à son autre bout), est gardé
+  const long = (w) => w.m.t1 - w.m.t0 >= 2;
+  return segM.filter((w) => w.lie || long(w) || (w.cloisons || []).some((c) => long(c) || c.lie === 2))
     .map((w) => ({ a: w.a2 || w.a, b: w.b2 || w.b, ep: Math.round(w.m.ep * 100) / 100 }))
     .map((w) => ({ a: w.a.map((v) => Math.round(v * 100) / 100), b: w.b.map((v) => Math.round(v * 100) / 100), ep: w.ep }))
     .filter((w) => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) >= lMin);

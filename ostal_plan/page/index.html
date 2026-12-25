@@ -181,6 +181,8 @@
           <label>Page du PDF <input id="pdf-page" type="number" min="1" step="1" value="1"></label>
           <label>Échelle du plan : 1 / <input id="pdf-echelle" type="number" min="1" step="1" value="100"></label>
           <p class="aide">Échelle écrite dans le cartouche du plan (1/100, 1/50…). Vérifie ensuite une cote connue avec l'outil Mesure.</p>
+          <button id="b-pdf-murs" title="Pour un PDF dessiné en traits (export d'un logiciel d'architecte), pas pour un scan">🧱 Transformer les traits en murs et pièces</button>
+          <p class="aide">Pour un PDF exporté d'un logiciel de dessin (pas un scan). Vérifie d'abord l'échelle.</p>
         </div>
         <button id="b-retirer-fond">Retirer le fond</button>
         <div id="fond-calques" hidden></div>
@@ -291,6 +293,7 @@
   <div class="boutons">
     <button id="b-png">Image PNG</button>
     <button id="b-svg">Plan SVG</button>
+    <button id="b-dxf" title="Pour AutoCAD, LibreCAD, un architecte ou un artisan : murs, portes, pièces, textes et symboles sur des calques séparés">Plan DXF (AutoCAD)</button>
     <button id="b-imprimer">Imprimer / PDF</button>
     <button id="b-dossier" title="Une page par niveau (légende et nombre de chaque symbole), puis une fiche de câblage par araignée">Dossier électrique (PDF)</button>
     <button id="b-plomberie" title="Tuyaux depuis la nourrice, évacuations et liste du matériel">Dossier plomberie (PDF)</button>
@@ -322,7 +325,7 @@
     <li><b>Fond de plan</b> : importer la photo ou le scan, « Mettre à l'échelle » en cliquant deux points dont tu connais la
       distance, puis décalquer les pièces par-dessus.</li>
     <li><b>Plan DXF</b> (AutoCAD, LibreCAD, plan d'architecte) : dans « Fond de plan », choisis le fichier .dxf. Il est posé directement à la bonne échelle ; décoche les calques qui gênent (cotes, hachures, mobilier), puis clique « 🧱 Transformer les traits en murs et pièces » : les murs dessinés en double trait deviennent de vrais murs, avec leur épaisseur, les pièces qu'ils ferment sont créées (avec le nom écrit dedans : SÉJOUR, CH. 1…) et les trous des murs deviennent des portes ou des baies. Un .dwg doit d'abord être enregistré en DXF depuis le logiciel de dessin.</li>
-    <li><b>Plan PDF</b> (plan de permis, plan d'architecte) : dans « Fond de plan », choisis le fichier .pdf. Il est posé à l'échelle écrite sur le plan (1/100, 1/50…) quand Ostal Plan la trouve, sinon à 1/100 : corrige « Échelle du plan » si besoin, puis vérifie une cote avec l'outil Mesure. Choisis la page s'il y en a plusieurs.</li>
+    <li><b>Plan PDF</b> (plan de permis, plan d'architecte) : dans « Fond de plan », choisis le fichier .pdf. Il est posé à l'échelle écrite sur le plan (1/100, 1/50…) quand Ostal Plan la trouve, sinon à 1/100 : corrige « Échelle du plan » si besoin, puis vérifie une cote avec l'outil Mesure. Choisis la page s'il y en a plusieurs. Si le PDF est dessiné en traits (export d'un logiciel d'architecte, pas un scan), « 🧱 Transformer les traits en murs et pièces » fonctionne aussi.</li>
     <li><b>Niveaux</b> : barre au-dessus du plan ; « ➕ Étage » ou « ➕ Sous-sol », puis dessiner sur ce niveau. Le niveau
       du dessous apparaît en transparence pour superposer les murs. L'<b>escalier</b> et la <b>trappe de combles</b> sont dans les repères : la trappe se pose au plafond du niveau où elle s'ouvre, et son arrivée s'affiche en pointillés au niveau du dessus.</li>
     <li><b>Câble</b> : tracer le chemin d'un circuit depuis le tableau (clic à chaque coude, double-clic sur l'appareil pour

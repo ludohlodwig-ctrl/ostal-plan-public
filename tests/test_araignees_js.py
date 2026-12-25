@@ -28,7 +28,7 @@ console.log(JSON.stringify({ svgs: svgs.map((t) => [t.startsWith("<svg"), (t.mat
 @unittest.skipUnless(shutil.which("node"), "Node n'est pas installé")
 class FichesAraignees(unittest.TestCase):
     def test_commandes_et_bornes(self):
-        sortie = subprocess.run(["node", "--input-type=module", "-e", SCRIPT % MODULE], capture_output=True, text=True,
+        sortie = subprocess.run(["node", "--input-type=module", "-e", SCRIPT % MODULE], capture_output=True, text=True, encoding="utf-8",
                                 check=True, timeout=30).stdout
         r = json.loads(sortie)
         self.assertEqual(r["n"], 4)                                         # la lumière d'un autre circuit n'y est pas
@@ -62,7 +62,7 @@ console.log(JSON.stringify({ points: r.points.map((p) => [p.appareil, p.chaude])
 class DossierPlomberie(unittest.TestCase):
     def test_points_evacuations_et_materiel(self):
         module = (Path(__file__).resolve().parents[1] / "ostal_plan" / "page" / "plomberie.js").as_uri()
-        sortie = subprocess.run(["node", "--input-type=module", "-e", PLOMBERIE % module], capture_output=True, text=True,
+        sortie = subprocess.run(["node", "--input-type=module", "-e", PLOMBERIE % module], capture_output=True, text=True, encoding="utf-8",
                                 check=True, timeout=30).stdout
         r = json.loads(sortie)
         self.assertEqual(r["points"], [["Évier", True], ["WC", False]])          # évier repéré par la pièce, WC sans eau chaude

@@ -39,10 +39,13 @@ export function nomDeTexte(t) {
   let s = String(t).split("\n")[0]
     .replace(/\d+(?:[.,]\d+)?\s*m\s*(?:²|2)(?![a-z0-9])/gi, "").replace(/s\s*=\s*$/i, "").replace(/[:=\-–]+\s*$/, "").trim();
   if ((s.match(/[a-zà-ÿ]/gi) || []).length < 2 || s.length > 40) return null;
+  if (/^[A-Z]{2,4}$/.test(s)) return s;                          // sigle : SDB, WC, DGT…
   s = s.toLowerCase();
-  if (sansAccents(s) === "sejour") s = "séjour";
-  if (sansAccents(s) === "entree") s = "entrée";
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  // plans d'architecte souvent écrits en capitales sans accents
+  const ACCENTS = { sejour: "séjour", entree: "entrée", degagement: "dégagement", "salle a manger": "salle à manger",
+                    "salle d'eau": "salle d'eau", etage: "étage", reserve: "réserve", veranda: "véranda" };
+  s = s.replace(/[a-zà-ÿ' ]+/g, (m) => ACCENTS[sansAccents(m).trim()] ? m.replace(m.trim(), ACCENTS[sansAccents(m).trim()]) : m);
+  return (s.charAt(0).toUpperCase() + s.slice(1)).replace(/\bwc\b/gi, "WC");     // le sigle reste en capitales
 }
 
 /**

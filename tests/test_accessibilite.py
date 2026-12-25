@@ -38,7 +38,7 @@ class Accessibilite(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "essai.mjs"
             f.write_text(SCRIPT % PAGE.as_uri(), encoding="utf-8")
-            r = subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=60)
+            r = subprocess.run(["node", str(f)], capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("OK", r.stdout)
 

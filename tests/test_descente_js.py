@@ -37,7 +37,7 @@ console.log(JSON.stringify({ virage, pp, p: profil(d), doux: [doux.longueur, dou
 @unittest.skipUnless(shutil.which("node"), "Node n'est pas installé")
 class Descente(unittest.TestCase):
     def test_profil_portes_et_emprise(self):
-        sortie = subprocess.run(["node", "--input-type=module", "-e", SCRIPT % MODULE], capture_output=True, text=True,
+        sortie = subprocess.run(["node", "--input-type=module", "-e", SCRIPT % MODULE], capture_output=True, text=True, encoding="utf-8",
                                 check=True, timeout=30).stdout
         r = json.loads(sortie)
         self.assertEqual(len(r["pp"]), 1)                                   # les deux vantaux = une porte, dehors
@@ -57,7 +57,7 @@ class Descente(unittest.TestCase):
         self.assertEqual(r["raide"], 1)
 
     def test_virage(self):
-        sortie = subprocess.run(["node", "--input-type=module", "-e", SCRIPT % MODULE], capture_output=True, text=True,
+        sortie = subprocess.run(["node", "--input-type=module", "-e", SCRIPT % MODULE], capture_output=True, text=True, encoding="utf-8",
                                 check=True, timeout=30).stdout
         v = json.loads(sortie)["virage"]
         # plat, virage à 12 % (11,78 m pour 1,41 m), puis 15 % et la transition du haut

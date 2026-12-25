@@ -12,6 +12,8 @@ import { verifierVolumes, VOLUMES, verifierHauteurs, hauteurDe, metres, csvMetre
 import { fichesAraignees, htmlFiches } from "./araignees.js";
 import { lireDxf, svgDxf, donneesSvg, formatDessin, detecterMurs } from "./dxf.js";
 import { piecesDepuisMurs, surfaceEntreMurs } from "./pieces_auto.js";
+import { traitsPdf, commeDxf } from "./pdf_traits.js";
+import { planEnDxf, octetsDxf } from "./dxf_export.js";
 import { circuitsPrises, htmlBranchements, circuitsSpeciaux, htmlSpeciaux } from "./branchements.js";
 import { calculerPlomberie, htmlPlomberie, calculerPluie, htmlPluie, PLUIE, htmlPlomberieSchemas, TRAITEMENT } from "./plomberie.js";
 import { DESCENTE, profil as profilDescente, emprise as empriseDescente, point as pointDescente, echantillons as echantillonsDescente,
@@ -2109,7 +2111,7 @@ function rendreCalquesDxf() {
   b.id = "b-dxf-murs";
   b.textContent = "🧱 Transformer les traits en murs et pièces";
   b.title = "Cherche les murs dessinés en double trait sur les calques cochés, puis les pièces qu'ils ferment et leurs portes";
-  b.addEventListener("click", dxfEnMurs);
+  b.addEventListener("click", () => dxfEnMurs());
   const aide = document.createElement("p");
   aide.className = "aide";
   aide.textContent = "Avant : ne laisse cochés que les calques des murs (décoche mobilier, cotes, hachures). "
@@ -2118,16 +2120,16 @@ function rendreCalquesDxf() {
   t.after(b, aide);                       // en haut : la liste des calques peut être longue
 }
 // Les murs dessinés en double trait dans le DXF deviennent de vrais murs du plan, posés exactement sur le fond.
-function dxfEnMurs() {
+function dxfEnMurs(src = dxfCourant) {
   let trouves;
-  try { trouves = detecterMurs(dxfCourant.lu, dxfCourant.visibles); } catch (err) { return message(err.message, 8000); }
+  try { trouves = detecterMurs(src.lu, src.visibles); } catch (err) { return message(err.message, 8000); }
   if (!trouves.length) return message("Aucun mur trouvé : les murs doivent être dessinés en double trait (les deux faces). "
     + "Vérifie que le calque des murs est coché, sinon décalque-les à la main.", 10000);
-  const k = plan.fond.echelle / dxfCourant.echelle;                // si le fond a été remis à l'échelle depuis
-  const P = ([x, y]) => [arr(plan.fond.x + (x - dxfCourant.gaucheM) * k, 3), arr(plan.fond.y + (dxfCourant.hautM - y) * k, 3)];
+  const k = plan.fond.echelle / src.echelle;                // si le fond a été remis à l'échelle depuis
+  const P = ([x, y]) => [arr(plan.fond.x + (x - src.gaucheM) * k, 3), arr(plan.fond.y + (src.hautM - y) * k, 3)];
   // pièces et ouvertures, calculées dans le repère du dessin (y vers le haut) puis posées sur le plan
-  const f = dxfCourant.lu.facteur;
-  const textes = dxfCourant.lu.textes.map((t) => ({ x: t.x * f, y: t.y * f, texte: t.texte }));
+  const f = src.lu.facteur;
+  const textes = src.lu.textes.map((t) => ({ x: t.x * f, y: t.y * f, texte: t.texte }));
   const auto = piecesDepuisMurs(trouves, textes);
   memoriser();
   const deCetEtage = (x) => x.dxf && x.niveau === niveau;
@@ -2314,6 +2316,20 @@ $("#pdf-page").addEventListener("change", async (e) => {
   if (!pdfCourant || !plan.fond || !plan.fond.pdf || n < 1 || n > pdfCourant.doc.numPages) return majFondOutils();
   try { await rendrePagePdf(n, false); } catch (err) { message("Page impossible à afficher : " + (err.message || err), 8000); }
 });
+// Plan PDF dessiné en vectoriel : mêmes murs, pièces et portes que pour un DXF
+$("#b-pdf-murs").addEventListener("click", async () => {
+  if (!plan.fond || !plan.fond.pdf) return;
+  if (!pdfCourant) return message("Réimporte le PDF (le fichier n'est pas gardé dans le plan), puis clique à nouveau.", 8000);
+  try {
+    const lib = await chargerPdfjs();
+    const page = await pdfCourant.doc.getPage(plan.fond.pdf.page);
+    const vue = page.getViewport({ scale: 1 / plan.fond.pdf.ptParPx });         // mêmes pixels que l'image du fond
+    const lu = await traitsPdf(page, lib.OPS, vue);
+    if (lu.traits.reduce((n, t) => n + t.pts.length - 1, 0) < 4) return message("Ce PDF ne contient pas de traits (c'est sans doute un scan, une image) : "
+      + "décalque les murs à la main avec les outils Pièce et Mur.", 10000);
+    dxfEnMurs({ lu: commeDxf(lu, plan.fond.echelle), visibles: null, gaucheM: 0, hautM: 0, echelle: plan.fond.echelle });
+  } catch (err) { message("Lecture des traits du PDF impossible : " + (err.message || err), 8000); }
+});
 $("#pdf-echelle").addEventListener("change", (e) => {
   const n = +e.target.value;
   if (!plan.fond || !plan.fond.pdf || !(n >= 1 && n <= 10000)) return majFondOutils();
@@ -2356,6 +2372,13 @@ function telecharger(nom, blob) {
 $("#b-svg").addEventListener("click", () => {
   const s = new XMLSerializer().serializeToString(svgPourExport());
   telecharger(`${plan.nom}.svg`, new Blob([s], { type: "image/svg+xml" }));
+});
+$("#b-dxf").addEventListener("click", () => {
+  const nb = plan.pieces.length + plan.murs.length;
+  if (!nb) return message("Le plan est vide : rien à exporter.", 4000);
+  const noms = Object.fromEntries(Object.entries(PAR_GENRE).map(([g, c]) => [g, c.nom || g]));
+  telecharger(`${plan.nom}.dxf`, new Blob([octetsDxf(planEnDxf(plan, noms))], { type: "application/dxf" }));
+  message("Plan exporté en DXF (en millimètres, un niveau à côté de l'autre, calques MURS, OUVERTURES, PIECES, TEXTES, SYMBOLES).", 8000);
 });
 $("#b-png").addEventListener("click", () => {
   const c = svgPourExport();

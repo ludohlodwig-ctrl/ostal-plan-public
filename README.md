@@ -1,6 +1,6 @@
 <p align="center"><img src="ostal_plan/page/icone.svg" width="96" height="96" alt="Icône Ostal Plan"></p>
 
-# Ostal Plan (version 0.33.1)
+# Ostal Plan (version 0.35.1)
 
 Le plan de la maison, en 2D et en 3D, relié à **Ostal Tableau** dans les deux sens. Tout reste sur ce PC
 (serveur local `http://localhost:5260`, aucune donnée en ligne).
@@ -136,7 +136,14 @@ ou venant d'une autre page web. Content-Security-Policy stricte (aucun script ni
 
 `.venv\Scripts\python -m unittest discover -s tests`
 
-## Nouveautés 0.33.1 : sauvegardes plus sûres
+## Nouveautés 0.35.1 : import DXF plus précis
+
+- DXF / PDF → murs : un petit bout de mur est gardé seulement si une vraie cloison s'appuie dessus. Les petits meubles
+  dessinés en T ne sont plus pris pour des murs.
+- Noms des pièces : « WC » reste toujours en capitales, même écrit « wc 1,8 m2 » ou « WC 2 » sur le plan.
+- Tests : ils passent sous Windows sans réglage particulier.
+
+## Nouveautés 0.35.0 (déjà dans la 0.33.1) : sauvegardes plus sûres
 
 - Le ménage des copies datées ne confond plus deux noms qui commencent pareil (« Ma maison » et « Ma maison plain-pied ») :
   30 copies sont gardées pour chaque plan.
@@ -144,6 +151,32 @@ ou venant d'une autre page web. Content-Security-Policy stricte (aucun script ni
 - Enregistrer un plan qui porte le nom d'un autre, ou qui a été enregistré ailleurs entre-temps (autre onglet, téléphone),
   demande confirmation au lieu de l'écraser.
 - Si la copie datée ne peut pas se faire (disque absent, plein…), le message d'enregistrement le dit.
+
+## Nouveautés 0.34.4
+
+- DXF / PDF → murs : un petit bout de mur entre une porte et une cloison en T n'est plus perdu (la porte ne devenait plus un grand passage).
+- Noms des pièces : sigles gardés en capitales (SDB, WC) et accents remis (DEGAGEMENT → Dégagement).
+
+## Nouveautés 0.34.2
+
+- Export DXF : les caractères absents des DXF classiques sont simplifiés au lieu de devenir « ? » (CO₂ → CO2).
+
+## Nouveautés 0.34.1 : export DXF plus propre
+
+- Fenêtres et baies dessinées comme sur un plan d'architecte : appuis de part et d'autre et double trait de vitrage
+  dans l'épaisseur du mur (le mur ne paraît plus troué).
+- Portes : vantail ouvert à 90° et arc de battement, sans trait en travers du passage.
+- Symboles nommés en clair (« Prise (circuit 20 A) », « Coffret de communication »…) au lieu du nom interne.
+- Plus aucun trait de mur écrit deux fois (murs partagés par deux pièces).
+
+## Nouveautés 0.34.0 : PDF en murs, export DXF
+
+- **PDF dessiné en traits** (export d'un logiciel d'architecte, pas un scan) : bouton « 🧱 Transformer les traits en
+  murs et pièces » dans « Fond de plan », comme pour un DXF (murs, pièces nommées, portes et baies).
+- **Exporter → Plan DXF (AutoCAD)** : le plan en DXF, en millimètres, calques MURS (deux faces, ouvertures
+  libres), OUVERTURES, PIECES, TEXTES et SYMBOLES, un niveau à côté de l'autre. Lisible par AutoCAD, LibreCAD,
+  DraftSight… et réimportable dans Ostal Plan. Accents en Windows-1252 (comme les DXF classiques).
+- Détection des murs : les traits qui dépassent un peu dans le mur rejoint (fréquent dans les DXF) sont raccordés.
 
 ## Nouveautés 0.33.0 : pièces et portes trouvées dans le DXF
 

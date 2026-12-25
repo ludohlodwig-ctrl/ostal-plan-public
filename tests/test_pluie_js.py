@@ -37,7 +37,7 @@ console.log(JSON.stringify({ schemas: [sch.includes("Nourrice eau froide"), sch.
 class EauDePluie(unittest.TestCase):
     def test_usages_besoins_et_cuve(self):
         script = SCRIPT % ((PAGE / "plomberie.js").as_uri(), (PAGE / "geometrie.js").as_uri())
-        r = json.loads(subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True,
+        r = json.loads(subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, encoding="utf-8",
                                       check=True, timeout=30).stdout)
         self.assertEqual(r["usages"], ["wc", "interdit", "dehors"])          # la douche : jamais d'eau de pluie
         self.assertAlmostEqual(r["toiture"], 100)
@@ -78,7 +78,7 @@ console.log(JSON.stringify({
 class TraitementEau(unittest.TestCase):
     def test_filtre_adoucisseur_et_eau_a_boire(self):
         script = TRAITEMENT % (PAGE / "plomberie.js").as_uri()
-        r = json.loads(subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True,
+        r = json.loads(subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, encoding="utf-8",
                                       check=True, timeout=30).stdout)
         self.assertEqual(r["alertesSans"], 3)                    # prise, évacuation, robinet d'eau à boire
         self.assertEqual(r["alertesAvec"], 0)

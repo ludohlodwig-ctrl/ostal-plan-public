@@ -51,7 +51,7 @@ console.log(JSON.stringify({
 class Travaux(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.r = json.loads(subprocess.run(["node", "--input-type=module", "-e", SCRIPT % MODULE], capture_output=True, text=True,
+        cls.r = json.loads(subprocess.run(["node", "--input-type=module", "-e", SCRIPT % MODULE], capture_output=True, text=True, encoding="utf-8",
                                           check=True, timeout=30).stdout)
 
     def test_volumes_de_la_salle_de_bain(self):

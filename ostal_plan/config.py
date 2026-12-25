@@ -7,6 +7,7 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 PORT = 5260
 NOM_SAUVEGARDE = "Ostal-Plan"
+NOM_SAUVEGARDE_TABLEAU = "Ostal-Tableau"
 
 
 def dossier_plans() -> Path:
@@ -15,13 +16,18 @@ def dossier_plans() -> Path:
     return d
 
 
-def dossier_sauvegardes() -> Path | None:
+def dossier_sauvegardes(nom: str = NOM_SAUVEGARDE) -> Path | None:
     """Copies datées : seulement si la variable OSTAL_SAUVEGARDE_DISQUE donne un dossier existant."""
     racine = os.environ.get("OSTAL_SAUVEGARDE_DISQUE")
     if not racine:
         return None
     base = Path(racine)
-    return base / NOM_SAUVEGARDE if base.exists() else None
+    return base / nom if base.exists() else None
+
+
+def sauvegarde_prevue() -> bool:
+    """Une copie datée est attendue seulement si la variable OSTAL_SAUVEGARDE_DISQUE est réglée."""
+    return bool(os.environ.get("OSTAL_SAUVEGARDE_DISQUE"))
 
 
 def dossier_projets_tableau() -> Path | None:

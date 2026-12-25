@@ -40,6 +40,7 @@ let outil = "selection", genreSymbole = null;
 let sel = null;                       // {type, id}
 let vb = { x: -2, y: -2, w: 16, h: 10 };
 let histo = [], futur = [], modifie = false;
+let fichier = null;              // plan enregistré d'où vient celui à l'écran : { id, signature } (null = jamais enregistré)
 let action = null;                    // interaction en cours
 let poly = [];                        // points de la pièce libre en cours
 let murDebut = null, mesure = null, calibrage = null;
@@ -95,9 +96,28 @@ async function api(chemin, corps) {
                                             body: JSON.stringify(corps) };
   const r = await fetch(chemin, opts);
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.erreur || `Erreur ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(d.erreur || `Erreur ${r.status}`), { existe: !!d.existe });
   return d;
 }
+// Écriture du plan : le serveur refuse d'écraser un autre plan du même nom, ou une version plus récente, sans accord.
+async function ecrirePlan(chemin, corps) {
+  let r;
+  try { r = await api(chemin, { ...corps, _fichier: fichier }); }
+  catch (err) {
+    if (!err.existe) throw err;
+    if (!confirm(`${err.message}\n\nLe remplacer par le plan affiché ? Annuler ne change rien : tu peux donner un autre nom au plan, en haut.`)) return null;
+    r = await api(chemin, { ...corps, _fichier: { ecraser: true } });
+  }
+  fichier = { id: r.id, signature: r.signature };
+  return r;
+}
+async function lirePlan(id) {
+  const { _fichier, ...p } = await api(`/api/plan?id=${encodeURIComponent(id)}`);
+  const lu = normaliser(p);
+  fichier = _fichier || null;
+  return lu;
+}
+const alerteCopie = (r) => (r.alerte ? ` ⚠ Sauvegarde : ${r.alerte}.` : "");
 
 function memoriser() {
   histo.push(JSON.stringify(plan));
@@ -2015,9 +2035,10 @@ document.addEventListener("keyup", (e) => { if (e.key === " ") espace = false; }
 async function enregistrer() {
   plan.nom = $("#nom-plan").value.trim() || "Ma maison";
   try {
-    const r = await api("/api/plan", plan);
+    const r = await ecrirePlan("/api/plan", plan);
+    if (!r) return message("Rien n'a été enregistré : change le nom du plan, puis enregistre.", 8000);
     modifie = false;
-    message(`Plan enregistré${r.copie ? " (copie sur D:)" : ""}.`);
+    message(`Plan enregistré${r.copie ? " (copie datée faite)" : ""}.${alerteCopie(r)}`, r.alerte ? 12000 : undefined);
   } catch (err) { message("Enregistrement impossible : " + err.message, 8000); }
 }
 async function ouvrir() {
@@ -2033,7 +2054,7 @@ async function ouvrir() {
     }, "danger").title = "Mettre ce plan à la corbeille (récupérable)";
     bouton(ligne, `${p.nom} — ${p.pieces} pièce(s), modifié le ${p.modifie.replace("T", " à ")}`, async () => {
       if (modifie && !confirm("Le plan actuel n'est pas enregistré. L'abandonner ?")) return;
-      plan = normaliser(await api(`/api/plan?id=${encodeURIComponent(p.id)}`));
+      plan = await lirePlan(p.id);
       histo = []; futur = []; modifie = false; sel = null;
       $("#d-ouvrir").close();
       majFondOutils(); cadrer(); rendre();
@@ -2531,7 +2552,8 @@ async function apercuSynchro() {
 }
 async function appliquerSynchro() {
   try {
-    const r = await api("/api/synchro/appliquer", { plan, tableau: $("#synchro-projet").value, priorite: priorite() });
+    const r = await ecrirePlan("/api/synchro/appliquer", { plan, tableau: $("#synchro-projet").value, priorite: priorite() });
+    if (!r) return;                       // écrasement refusé : rien n'a été écrit, ni ici ni dans Ostal Tableau
     memoriser();
     plan = normaliser(r.plan);
     modifie = false;
@@ -2539,7 +2561,7 @@ async function appliquerSynchro() {
     rendre();
     const n = plan.symboles.filter((s) => s.a_placer).length;
     message(`Échange fait avec Ostal Tableau (« ${r.tableau} »). ${n ? n + " symbole(s) orange à placer. " : ""}` +
-            "Dans Ostal Tableau, rouvre le projet pour voir les changements.", 10000);
+            "Dans Ostal Tableau, rouvre le projet pour voir les changements." + alerteCopie(r), 12000);
   } catch (err) { $("#synchro-apercu").textContent = err.message; }
 }
 
@@ -2880,7 +2902,7 @@ async function demarrer() {
   document.querySelectorAll(".outils button[data-outil]").forEach((b) => b.addEventListener("click", () => choisirOutil(b.dataset.outil)));
   $("#b-nouveau").addEventListener("click", () => {
     if (modifie && !confirm("Le plan actuel n'est pas enregistré. L'abandonner ?")) return;
-    plan = planVide("Nouveau plan"); niveau = "n0"; histo = []; futur = []; modifie = false; sel = null; majFondOutils(); cadrer(); rendre();
+    fichier = null; plan = planVide("Nouveau plan"); niveau = "n0"; histo = []; futur = []; modifie = false; sel = null; majFondOutils(); cadrer(); rendre();
   });
   $("#b-ouvrir").addEventListener("click", ouvrir);
   $("#b-enregistrer").addEventListener("click", enregistrer);
@@ -2976,7 +2998,7 @@ async function demarrer() {
     const d = await api("/api/plans");
     if (d.plans.length) {
       const dernier = d.plans.slice().sort((a, b) => b.modifie.localeCompare(a.modifie))[0];
-      plan = normaliser(await api(`/api/plan?id=${encodeURIComponent(dernier.id)}`));
+      plan = await lirePlan(dernier.id);
       majFondOutils(); cadrer(); rendre();
     } else {
       message("Commence par l'outil « Pièce » : cliquer-glisser un rectangle.", 8000);

@@ -1,6 +1,6 @@
 <p align="center"><img src="ostal_plan/page/icone.svg" width="96" height="96" alt="Icône Ostal Plan"></p>
 
-# Ostal Plan (version 0.23)
+# Ostal Plan (version 0.33.1)
 
 Le plan de la maison, en 2D et en 3D, relié à **Ostal Tableau** dans les deux sens. Tout reste sur ce PC
 (serveur local `http://localhost:5260`, aucune donnée en ligne).
@@ -135,6 +135,15 @@ ou venant d'une autre page web. Content-Security-Policy stricte (aucun script ni
 ## Tests
 
 `.venv\Scripts\python -m unittest discover -s tests`
+
+## Nouveautés 0.33.1 : sauvegardes plus sûres
+
+- Le ménage des copies datées ne confond plus deux noms qui commencent pareil (« Ma maison » et « Ma maison plain-pied ») :
+  30 copies sont gardées pour chaque plan.
+- « Synchroniser avec Tableau » fait aussi une copie datée du projet d'Ostal Tableau (dossier `Ostal-Tableau`, à côté de `Ostal-Plan`).
+- Enregistrer un plan qui porte le nom d'un autre, ou qui a été enregistré ailleurs entre-temps (autre onglet, téléphone),
+  demande confirmation au lieu de l'écraser.
+- Si la copie datée ne peut pas se faire (disque absent, plein…), le message d'enregistrement le dit.
 
 ## Nouveautés 0.33.0 : pièces et portes trouvées dans le DXF
 

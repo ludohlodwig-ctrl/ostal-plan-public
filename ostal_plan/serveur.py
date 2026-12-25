@@ -13,6 +13,7 @@ import argparse
 import json
 import mimetypes
 import sys
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -21,6 +22,7 @@ from . import __version__, config, stockage, synchro
 
 PAGE = Path(__file__).with_name("page")
 HOTES = {"localhost", "127.0.0.1", "[::1]"}
+VERROU = threading.Lock()              # une seule écriture à la fois (vérifier puis écrire)
 CORPS_MAX = 30 * 1024 * 1024
 CSP = ("default-src 'self'; img-src 'self' data: blob:; script-src 'self'; style-src 'self'; "
        "connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
@@ -99,7 +101,9 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 ident = (q.get("id") or [""])[0]
                 if not stockage.chemin(ident).exists():
                     return self._json(404, {"erreur": "Plan introuvable."})
-                return self._json(200, stockage.lire(ident))
+                plan = stockage.lire(ident)
+                plan["_fichier"] = {"id": stockage.nom_fichier(ident), "signature": stockage.signature(ident)}
+                return self._json(200, plan)
             if url.path == "/api/tableau/projets":
                 d = config.dossier_projets_tableau()
                 projets = [] if d is None else [f.stem for f in sorted(d.glob("*.json")) if f.stem != "prix_personnels"]
@@ -127,13 +131,18 @@ class Gestionnaire(BaseHTTPRequestHandler):
         try:
             corps = self._corps()
             if url.path == "/api/plan":
-                ident, copie = stockage.enregistrer(corps)
-                return self._json(200, {"id": ident, "copie": str(copie or "")})
+                with VERROU:
+                    stockage.verifier_ecrasement(stockage.valider(corps)["nom"], corps.get("_fichier"))
+                    ident, copie, alerte = stockage.enregistrer(corps)
+                    signature = stockage.signature(ident)
+                return self._json(200, {"id": ident, "signature": signature, "copie": str(copie or ""), "alerte": alerte})
             if url.path == "/api/plan/corbeille":
                 cible = stockage.mettre_a_la_corbeille(str(corps.get("id") or ""))
                 return self._json(200, {"corbeille": str(cible)})
             if url.path in ("/api/synchro/apercu", "/api/synchro/appliquer"):
                 return self._synchro(url.path.endswith("appliquer"), corps)
+        except stockage.PlanExistant as e:
+            return self._json(409, {"erreur": str(e), "existe": True})
         except (ValueError, KeyError, TypeError) as e:
             return self._json(400, {"erreur": str(e)})
         except OSError as e:
@@ -157,11 +166,17 @@ class Gestionnaire(BaseHTTPRequestHandler):
             r["tableau_existe"] = projet is not None
             r["tableau"] = ident
             return self._json(200, r)
-        nouveau_plan, nouveau_projet = synchro.synchroniser(plan, projet, ident, priorite)
-        copie = synchro.ecrire_projet_tableau(d, ident, nouveau_projet)
-        ident_plan, _ = stockage.enregistrer(nouveau_plan)
-        return self._json(200, {"plan": nouveau_plan, "id": ident_plan, "tableau": ident,
-                                "copie_tableau": str(copie or "")})
+        with VERROU:
+            stockage.verifier_ecrasement(plan["nom"], corps.get("_fichier"))      # avant de toucher au projet de Tableau
+            projet = synchro.lire_projet_tableau(d, ident)
+            nouveau_plan, nouveau_projet = synchro.synchroniser(plan, projet, ident, priorite)
+            copie = synchro.ecrire_projet_tableau(d, ident, nouveau_projet)
+            _, alerte_tableau = stockage.copier_sur_disque(ident, (d / f"{ident}.json").read_text(encoding="utf-8"),
+                                                           config.NOM_SAUVEGARDE_TABLEAU)
+            ident_plan, _, alerte = stockage.enregistrer(nouveau_plan)
+            signature = stockage.signature(ident_plan)
+        return self._json(200, {"plan": nouveau_plan, "id": ident_plan, "signature": signature, "tableau": ident,
+                                "copie_tableau": str(copie or ""), "alerte": alerte or alerte_tableau})
 
 
 class Serveur(ThreadingHTTPServer):

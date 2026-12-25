@@ -78,10 +78,11 @@ class Serveur(unittest.TestCase):
         self.assertEqual(json.loads(corps)["id"], "Ma_maison")
         code, corps, _ = self.req("GET", "/api/plan?id=Ma_maison")
         self.assertEqual(json.loads(corps)["pieces"][0]["nom"], "Chambre")
+        fichier = json.loads(corps)["_fichier"]
         code, corps, _ = self.req("POST", "/api/synchro/apercu", {"plan": plan, "tableau": "Ma_maison"}, {"X-Ostal": "1"})
         r = json.loads(corps)
         self.assertFalse(r["tableau_existe"]); self.assertEqual(r["vers_tableau"], 1)
-        code, corps, _ = self.req("POST", "/api/synchro/appliquer", {"plan": plan, "tableau": "Ma_maison"}, {"X-Ostal": "1"})
+        code, corps, _ = self.req("POST", "/api/synchro/appliquer", {"plan": plan, "tableau": "Ma_maison", "_fichier": fichier}, {"X-Ostal": "1"})
         self.assertEqual(code, 200)
         projet = json.loads((self.base / "tab" / "Ma_maison.json").read_text(encoding="utf-8"))
         self.assertEqual(projet["besoins"][0]["Quantité"], 1)
@@ -109,9 +110,9 @@ if __name__ == "__main__":
 class ReglagesEtape(unittest.TestCase):
     def test_reglages_chauffage_soleil_et_volumes_gardes(self):
         from ostal_plan.stockage import valider
-        p = valider({"nom": "Test", "volumes_sdb": False, "isolation": "moyenne", "climat": "tempere", "latitude": 49.6,
+        p = valider({"nom": "Test", "volumes_sdb": False, "isolation": "moyenne", "climat": "tempere", "latitude": 46.5,
                      "symboles": [{"id": "s", "genre": "prise", "x": 0, "y": 0, "hauteur": 1.1}]})
-        self.assertEqual((p["volumes_sdb"], p["isolation"], p["climat"], p["latitude"]), (False, "moyenne", "tempere", 49.6))
+        self.assertEqual((p["volumes_sdb"], p["isolation"], p["climat"], p["latitude"]), (False, "moyenne", "tempere", 46.5))
         self.assertEqual(p["symboles"][0]["hauteur"], 1.1)
         q = valider({"nom": "Test", "volumes_sdb": True, "isolation": "x", "climat": None, "latitude": 80})
         self.assertNotIn("volumes_sdb", q)

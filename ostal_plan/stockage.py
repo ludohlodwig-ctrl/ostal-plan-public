@@ -1,6 +1,7 @@
 """Plans enregistrés en JSON, avec une copie datée dans le dossier de sauvegarde (variable OSTAL_SAUVEGARDE_DISQUE)."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from datetime import datetime
@@ -10,6 +11,10 @@ from . import config
 
 GARDER = 30
 TAILLE_MAX = 25 * 1024 * 1024        # fond de plan compris
+
+
+class PlanExistant(Exception):
+    """Enregistrer écraserait un autre plan, ou une version plus récente : la page demande confirmation."""
 
 
 def nom_fichier(nom: str) -> str:
@@ -173,7 +178,60 @@ def valider(plan: dict) -> dict:
     return base
 
 
-def enregistrer(plan: dict) -> tuple[str, Path | None]:
+def copies_datees(dossier: Path, ident: str) -> list[Path]:
+    """Copies « ident_AAAA-MM-JJ_HHMMSS.json » de ce nom exact, de la plus ancienne à la plus récente.
+    « Ma_maison » ne doit pas ramasser les copies de « Ma_maison_plain-pied »."""
+    motif = re.compile(re.escape(ident) + r"_\d{4}-\d{2}-\d{2}_\d{6}\.json")
+    return sorted(f for f in dossier.iterdir() if motif.fullmatch(f.name))
+
+
+def copier_sur_disque(ident: str, texte: str, nom_dossier: str = config.NOM_SAUVEGARDE) -> tuple[Path | None, str]:
+    """Copie datée sur le disque de sauvegarde ; renvoie (copie ou None, alerte à montrer ou texte vide)."""
+    if not config.sauvegarde_prevue():
+        return None, ""
+    dossier = config.dossier_sauvegardes(nom_dossier)
+    if dossier is None:
+        return None, "disque de sauvegarde absent, aucune copie datée n'a été faite"
+    try:
+        dossier.mkdir(parents=True, exist_ok=True)
+        copie = dossier / f"{ident}_{datetime.now():%Y-%m-%d_%H%M%S}.json"
+        tmp = copie.with_suffix(".tmp")
+        tmp.write_text(texte, encoding="utf-8")
+        tmp.replace(copie)
+    except OSError:
+        return None, "copie impossible sur le disque de sauvegarde (plein ou débranché ?)"
+    try:
+        for vieux in copies_datees(dossier, ident)[:-GARDER]:
+            vieux.unlink(missing_ok=True)
+    except OSError:
+        pass                                # la copie du jour est faite ; le ménage attendra la prochaine fois
+    return copie, ""
+
+
+def signature(ident: str) -> str | None:
+    """Empreinte du plan enregistré sous ce nom (None s'il n'existe pas) : dit s'il a changé depuis son ouverture."""
+    try:
+        return hashlib.sha256(chemin(ident).read_bytes()).hexdigest()[:16]
+    except FileNotFoundError:
+        return None
+
+
+def verifier_ecrasement(nom: str, ouvert) -> None:
+    """Refuse d'écraser sans accord un plan que la page n'a pas ouvert, ou qui a changé depuis son ouverture.
+    ``ouvert`` = {id, signature, ecraser}, donné par la page."""
+    ouvert = ouvert if isinstance(ouvert, dict) else {}
+    ident = nom_fichier(nom)
+    actuelle = signature(ident)
+    if actuelle is None or ouvert.get("ecraser") is True:
+        return
+    if ouvert.get("id") != ident:
+        raise PlanExistant(f"Un autre plan s'appelle déjà « {nom} ».")
+    if ouvert.get("signature") != actuelle:
+        raise PlanExistant(f"Le plan « {nom} » a été enregistré ailleurs depuis que tu l'as ouvert (autre onglet ou téléphone).")
+
+
+def enregistrer(plan: dict) -> tuple[str, Path | None, str]:
+    """Écrit le plan ; renvoie (identifiant, copie datée ou None, alerte de sauvegarde ou texte vide)."""
     plan = valider(plan)
     texte = json.dumps(plan, ensure_ascii=False, indent=1)
     if len(texte.encode("utf-8")) > TAILLE_MAX:
@@ -183,15 +241,5 @@ def enregistrer(plan: dict) -> tuple[str, Path | None]:
     tmp = c.with_suffix(".tmp")
     tmp.write_text(texte, encoding="utf-8")
     tmp.replace(c)
-    copie = None
-    dossier = config.dossier_sauvegardes()
-    if dossier is not None:
-        try:
-            dossier.mkdir(parents=True, exist_ok=True)
-            copie = dossier / f"{ident}_{datetime.now():%Y-%m-%d_%H%M%S}.json"
-            copie.write_text(texte, encoding="utf-8")
-            for vieux in sorted(dossier.glob(f"{ident}_*.json"))[:-GARDER]:
-                vieux.unlink(missing_ok=True)
-        except OSError:
-            copie = None
-    return ident, copie
+    copie, alerte = copier_sur_disque(ident, texte)
+    return ident, copie, alerte

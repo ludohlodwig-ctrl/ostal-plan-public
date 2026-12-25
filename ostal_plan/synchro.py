@@ -17,6 +17,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .geometrie import aire, centre, dans
+from .stockage import copies_datees
 
 # genre de symbole → appareil d'Ostal Tableau (nom exact de tableau/regles.json)
 CATALOGUE = [
@@ -862,7 +863,7 @@ def ecrire_projet_tableau(dossier: Path, ident: str, projet: dict) -> Path | Non
         d.mkdir(exist_ok=True)
         copie = d / f"{ident}_{datetime.now():%Y-%m-%d_%H%M%S}.json"
         copie.write_bytes(f.read_bytes())
-        for vieux in sorted(d.glob(f"{ident}_*.json"))[:-10]:
+        for vieux in copies_datees(d, ident)[:-10]:
             vieux.unlink(missing_ok=True)
     projet.setdefault("nom", ident)
     tmp = f.with_suffix(".tmp")

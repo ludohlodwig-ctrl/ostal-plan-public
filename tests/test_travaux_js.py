@@ -34,7 +34,7 @@ const v = verifierVolumes(plan, "n0", GENRES, pieceDe);
 const h = verifierHauteurs(plan, "n0", GENRES);
 const m = metres(plan);
 const c = chauffage(plan, "bonne", "froid");
-const midi = soleil(49.6, 172, 12), matin = soleil(49.6, 172, 8), hiver = soleil(49.6, 355, 12), nuit = soleil(49.6, 355, 6);
+const midi = soleil(46.5, 172, 12), matin = soleil(46.5, 172, 8), hiver = soleil(46.5, 355, 12), nuit = soleil(46.5, 355, 6);
 const sud = directionSoleil({ hauteur: 0, azimut: 180 }, 0), sudTourne = directionSoleil({ hauteur: 0, azimut: 180 }, 90);
 console.log(JSON.stringify({
   zones: v.zones.length, vol: v.resultats.map((r) => [r.id, r.etat, r.sujet.includes("volume 1") ? 1 : 2]),
@@ -82,9 +82,9 @@ class Travaux(unittest.TestCase):
         self.assertTrue(self.r["htmlc"])
 
     def test_soleil(self):
-        self.assertEqual(self.r["midi"], [64, 180])                              # 21 juin, 49,6° N : 90 − 49,6 + 23,4
+        self.assertEqual(self.r["midi"], [67, 180])                              # 21 juin, 46,5° N : 90 − 46,5 + 23,4
         self.assertLess(self.r["matin"], 120)                                    # le matin, à l'est
-        self.assertEqual(self.r["hiver"], 17)                                    # 21 décembre
+        self.assertEqual(self.r["hiver"], 20)                                    # 21 décembre
         self.assertTrue(self.r["nuit"])
         self.assertEqual(self.r["sud"], [0, 100])                                # nord en haut : le sud est en bas du plan
         self.assertEqual(self.r["sudTourne"], [-100, 0])                         # nord tourné de 90° vers la droite : le sud à gauche

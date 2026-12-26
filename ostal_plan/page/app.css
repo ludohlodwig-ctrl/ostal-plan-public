@@ -59,6 +59,13 @@ main { flex: 1; display: flex; min-height: 0; }
 .grille-metre { stroke: #ddd6cb; stroke-width: 0.012; }
 .piece-sol { fill: #fffdf8; }
 .piece-sol.sel { fill: #eaf3f8; }
+.piece-sol.zone-jour { fill: url(#zone-jour); }
+.piece-sol.zone-nuit { fill: url(#zone-nuit); }
+.piece-sol.zone-services { fill: url(#zone-services); }
+.piece-sol.zone-a_classer { fill: url(#zone-a_classer); }
+.piece-zone { font-weight: 600; }
+text.sur-zone { fill: #222; stroke: rgba(255, 255, 255, 0.85); stroke-width: 0.07; stroke-linejoin: round; paint-order: stroke; }
+text.sur-zone.ecart { fill: #9a3412; }
 .piece-mur { fill: none; stroke: var(--mur); stroke-width: 0.15; stroke-linejoin: miter; }
 .mur-libre { stroke: var(--mur); stroke-linecap: square; }
 .mur-libre.sel, .piece-mur.sel { stroke: var(--accent); }
@@ -91,6 +98,12 @@ label.case { display: flex !important; align-items: center; gap: 6px; }
 #prop-selection .vide { color: var(--doux); font-size: 13px; }
 #prop-selection .ligne-boutons { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 #prop-selection .danger { color: var(--danger); border-color: #e6c3bb; }
+#zonage-bilan { font-size: 12.5px; overflow-x: auto; }
+#zonage-bilan table { width: 100%; border-collapse: collapse; }
+#zonage-bilan td, #zonage-bilan th { padding: 3px 2px; border-bottom: 1px solid #f0ece6; text-align: left; }
+#zonage-bilan table + table { margin-top: 8px; }
+#zonage-bilan .pastille { width: 18px; height: 12px; display: block; }
+#zonage-bilan .nb { text-align: right; white-space: nowrap; }
 #liste-pieces table { width: 100%; font-size: 12.5px; border-collapse: collapse; }
 #liste-pieces td { padding: 3px 2px; border-bottom: 1px solid #f0ece6; }
 #liste-pieces td:last-child { text-align: right; white-space: nowrap; }

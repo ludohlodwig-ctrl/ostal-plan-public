@@ -20,3 +20,12 @@ td svg { width: 8mm; height: 8mm; vertical-align: middle; }
 .schema svg { max-width: 100%; height: auto; } .montage h2 { margin-top: 0; }
 .fiche { display: inline-block; vertical-align: top; width: 48%; margin: 0 1% 4mm 0; } .fiche h2 { margin-top: 2mm; }
 .special { page-break-inside: avoid; margin-bottom: 4mm; } .special ul { margin-top: 1mm; }
+/* zonage jour/nuit : plan à gauche, légende et surfaces à droite, le tout sur une page */
+.page-zonage { padding: 6mm; } .page-zonage h1 { margin-bottom: 1mm; } .page-zonage .info { margin: 0 0 2mm; }
+.deux { display: flex; gap: 6mm; align-items: flex-start; } .deux .dessin { flex: 0 0 auto; } .deux .cote-zones { flex: 1; min-width: 0; }
+.plan-zonage { display: block; } .cote-zones h2 { margin-top: 0; font-size: 12pt; }
+.cote-zones .nb { white-space: nowrap; } .cote-zones table { margin: 0 0 4mm; font-size: 9pt; } .cote-zones td, .cote-zones th { padding: 1mm 1.2mm; }
+td svg.pastille { width: 9mm; height: 6mm; } .cote-zones .info, .mention { font-size: 9pt; }
+.page-zonage, .page-feuille { print-color-adjust: exact; -webkit-print-color-adjust: exact; page-break-inside: avoid; }
+/* plan noir et blanc : la feuille entière est un dessin en millimètres */
+.page-feuille { padding: 0; } .page-feuille svg { display: block; }

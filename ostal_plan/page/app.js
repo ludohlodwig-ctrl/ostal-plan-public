@@ -14,6 +14,7 @@ import { lireDxf, svgDxf, donneesSvg, formatDessin, detecterMurs } from "./dxf.j
 import { piecesDepuisMurs, surfaceEntreMurs } from "./pieces_auto.js";
 import { traitsPdf, commeDxf } from "./pdf_traits.js";
 import { planEnDxf, octetsDxf } from "./dxf_export.js";
+import { ZONES, zoneDe, zoneDuType, bilanZones, tableauxZones, motifsZones, estComble, htmlZonage, htmlNoirBlanc, feuillesNoirBlanc } from "./dessins.js";
 import { circuitsPrises, htmlBranchements, circuitsSpeciaux, htmlSpeciaux } from "./branchements.js";
 import { calculerPlomberie, htmlPlomberie, calculerPluie, htmlPluie, PLUIE, htmlPlomberieSchemas, TRAITEMENT } from "./plomberie.js";
 import { DESCENTE, profil as profilDescente, emprise as empriseDescente, point as pointDescente, echantillons as echantillonsDescente,
@@ -458,10 +459,10 @@ function rendre() {
     for (const m of plan.murs.filter((x) => x.niveau === dessous.id))
       el("line", { x1: m.a[0], y1: m.a[1], x2: m.b[0], y2: m.b[1], class: "mur-libre", "stroke-width": m.epaisseur || 0.2 }, g);
   }
-  const pieces = ici("pieces");
+  const pieces = ici("pieces"), zonage = $("#voir-zonage").checked;
   for (const p of pieces) {
     const choisi = estSel("piece", p.id);
-    el("polygon", { points: p.points.map((q) => q.join(",")).join(" "), class: "piece-sol" + (choisi ? " sel" : ""),
+    el("polygon", { points: p.points.map((q) => q.join(",")).join(" "), class: "piece-sol" + (choisi ? " sel" : "") + (zonage ? ` zone-${zoneDe(p)}` : ""),
                     "data-type": "piece", "data-id": p.id }, C.pieces);
     const [cx, cy] = centre(p.points);
     const t = el("text", { x: cx, y: cy - 0.05, class: "piece-nom" }, C.etiquettes); t.textContent = p.nom;
@@ -471,6 +472,8 @@ function rendre() {
       s.textContent = `🔒 ${fmt(reel, 1)} / ${fmt(p.surface_fixe, 1)} m²`; s.classList.add("ecart");
     } else s.textContent = `${p.surface_fixe ? "🔒 " : ""}${fmt(reel, 1)} m²`;
     if (p.plancher_chauffant) s.textContent += " · ♨";
+    if (zonage) for (const x of [t, s]) x.classList.add("sur-zone");
+    if (zonage) el("text", { x: cx, y: cy + 0.53, class: "piece-surface piece-zone sur-zone" }, C.etiquettes).textContent = ZONES[zoneDe(p)].court;
   }
   if ($("#voir-meubles").checked) for (const m of ici("meubles")) rendreMeuble(m);
   for (const p of pieces) {
@@ -542,6 +545,8 @@ function rendre() {
   rendreVolumes();
   rendreJeux();
   rendreListePieces();
+  $("#zonage-bilan").hidden = !zonage;
+  $("#zonage-bilan").innerHTML = zonage ? (plan.pieces.length ? tableauxZones(bilanZones(plan)) : "Aucune pièce sur le plan.") : "";
   rendreProprietes();
   $("#b-annuler").disabled = !histo.length;
   $("#b-retablir").disabled = !futur.length;
@@ -932,10 +937,8 @@ function rendreListePieces() {
   const zone = $("#liste-pieces");
   zone.innerHTML = "";
   // les combles (niveau ou pièce « combles ») ne comptent pas dans la surface de la maison : affichés à part
-  const nomNiveau = (p) => (plan.niveaux.find((n) => n.id === (p.niveau || plan.niveaux[0].id)) || {}).nom || "";
-  const estComble = (p) => /comble/i.test(nomNiveau(p)) || /comble/i.test(p.nom || "");
-  const toutes = plan.pieces.filter((p) => !estComble(p)).reduce((t, p) => t + aire(p.points), 0);
-  const combles = plan.pieces.filter(estComble).reduce((t, p) => t + aire(p.points), 0);
+  const toutes = plan.pieces.filter((p) => !estComble(plan, p)).reduce((t, p) => t + aire(p.points), 0);
+  const combles = plan.pieces.filter((p) => estComble(plan, p)).reduce((t, p) => t + aire(p.points), 0);
   if (!plan.pieces.length) { zone.textContent = "Aucune pièce : outil « Pièce » à gauche."; return; }
   const tab = document.createElement("table");
   let total = 0;
@@ -1095,6 +1098,8 @@ function rendreProprietes() {
     const nom = champ(z, "Nom", "text", p.nom, (v) => { p.nom = v.trim() || p.nom; });
     nom.addEventListener("keydown", (e) => e.stopPropagation());
     champ(z, "Type", "select", p.type || "Autre", (v) => { p.type = v; }, { options: TYPES.map((t) => [t, t]) });
+    champ(z, "Zone (jour/nuit)", "select", Object.hasOwn(ZONES, p.zone || "") ? p.zone : "", (v) => { if (v) p.zone = v; else delete p.zone; },
+          { options: [["", `d'après le type : ${ZONES[zoneDuType(p.type)].nom}`], ...Object.entries(ZONES).map(([k, d]) => [k, d.nom])] });
     const info = document.createElement("p");
     let per = 0; for (let i = 0; i < p.points.length; i++) per += distance(p.points[i], p.points[(i + 1) % p.points.length]);
     const nb = plan.symboles.filter((s) => dans([s.x, s.y], p.points)).length;
@@ -2398,10 +2403,10 @@ $("#b-imprimer").addEventListener("click", () => { $("#d-export").close(); cadre
 // S'ouvre dans un nouvel onglet ; « Enregistrer au format PDF » dans la fenêtre d'impression.
 function dossierElectrique() {
   $("#d-export").close();
-  const garde = { niveau, sel, multi, dessous: $("#voir-dessous").checked };
+  const garde = { niveau, sel, multi, dessous: $("#voir-dessous").checked, zonage: $("#voir-zonage").checked };
   const echapper = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const pages = [];
-  $("#voir-dessous").checked = false;
+  $("#voir-dessous").checked = $("#voir-zonage").checked = false;
   sel = null; multi = [];
   try {
     for (const n of plan.niveaux.slice().sort((a, b) => b.altitude - a.altitude)) {
@@ -2436,7 +2441,7 @@ function dossierElectrique() {
       </section>`);
     }
   } finally {
-    niveau = garde.niveau; sel = garde.sel; multi = garde.multi; $("#voir-dessous").checked = garde.dessous;
+    niveau = garde.niveau; sel = garde.sel; multi = garde.multi; $("#voir-dessous").checked = garde.dessous; $("#voir-zonage").checked = garde.zonage;
     rendre();
   }
   // fiches de câblage des araignées, à la suite des plans
@@ -2469,8 +2474,8 @@ function dossierPlomberie() {
 $("#b-plomberie").addEventListener("click", dossierPlomberie);
 
 const echapperHtml = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-function ouvrirDossier(titre, html) {
-  window.__ostalDossier = { titre, html };
+function ouvrirDossier(titre, html, format = "a4") {
+  window.__ostalDossier = { titre, html, format };
   const w = window.open("dossier.html", "_blank");
   if (!w) { window.__ostalDossier = null; message("Le navigateur a bloqué le nouvel onglet : autorise les fenêtres pour Ostal Plan.", 6000); }
 }
@@ -2500,6 +2505,32 @@ $("#b-isolation-csv").addEventListener("click", () => {
   $("#d-export").close();
   if (!plan.pieces.length) { message("Aucune pièce sur le plan.", 4000); return; }
   telecharger(`${plan.nom} - pertes de chaleur.csv`, new Blob([csvIsolation(plan)], { type: "text/csv;charset=utf-8" }));
+});
+
+// zonage jour/nuit et plan noir et blanc : dessinés par dessins.js, une page par niveau
+$("#b-zonage").addEventListener("click", () => {
+  $("#d-export").close();
+  if (!plan.pieces.length) { message("Aucune pièce sur le plan.", 4000); return; }
+  ouvrirDossier(`${plan.nom} – zonage jour-nuit`, htmlZonage(plan, { format: $("#zonage-format").value }), $("#zonage-format").value);
+});
+const optionsNB = () => ({ noms: $("#nb-noms").checked, meubles: $("#nb-meubles").checked, format: $("#nb-format").value });
+function planADessiner() {
+  $("#d-export").close();
+  if (plan.pieces.length + plan.murs.length) return true;
+  message("Le plan est vide : rien à exporter.", 4000);
+  return false;
+}
+$("#b-nb-pdf").addEventListener("click", () => {
+  if (planADessiner()) ouvrirDossier(`${plan.nom} – noir et blanc`, htmlNoirBlanc(plan, optionsNB()), optionsNB().format);
+});
+$("#b-nb-svg").addEventListener("click", async () => {
+  if (!planADessiner()) return;
+  const feuilles = feuillesNoirBlanc(plan, optionsNB());
+  for (const [i, f] of feuilles.entries()) {
+    if (i) await new Promise((r) => setTimeout(r, 400));               // un fichier par niveau, l'un après l'autre
+    telecharger(`${plan.nom} - ${f.nom} - noir et blanc.svg`, new Blob([f.svg], { type: "image/svg+xml" }));
+  }
+  if (feuilles.length > 1) message(`${feuilles.length} fichiers SVG, un par niveau. Si le navigateur le demande, autorise plusieurs téléchargements.`, 7000);
 });
 
 // ---------------------------------------------------------------- Ostal Tableau
@@ -2914,6 +2945,7 @@ function ajouterNiveau(dessus) {
 }
 
 async function demarrer() {
+  $("#plan defs").insertAdjacentHTML("beforeend", motifsZones("zone-", 0.07) + motifsZones("zp-"));   // zonage : plan (en mètres), légende
   try {
     const d = await api("/api/catalogue");
     CAT = d.catalogue; TYPES = d.types_pieces; MEUBLES = d.meubles || [];
@@ -2985,7 +3017,7 @@ async function demarrer() {
     if ($("#ms-fauteuil").checked && (parseFloat(l.value) || 0) < 1.2) l.value = "1.20";
   });
   $("#ms-annuler").addEventListener("click", () => $("#d-maison-surface").close());
-  ["#voir-cables", "#voir-meubles", "#voir-dessous"].forEach((x) => $(x).addEventListener("change", rendre));
+  ["#voir-cables", "#voir-meubles", "#voir-dessous", "#voir-zonage"].forEach((x) => $(x).addEventListener("change", rendre));
   $("#b-niveau-haut").addEventListener("click", () => ajouterNiveau(true));
   $("#b-niveau-bas").addEventListener("click", () => ajouterNiveau(false));
   $("#b-niveau-renommer").addEventListener("click", () => {

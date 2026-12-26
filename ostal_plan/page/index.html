@@ -117,6 +117,8 @@
       <label class="case"><input id="cotes" type="checkbox" checked> Afficher les cotes</label>
       <label class="case"><input id="voir-cables" type="checkbox" checked> Afficher câbles et commandes</label>
       <label class="case"><input id="voir-meubles" type="checkbox" checked> Afficher les meubles</label>
+      <label class="case" title="Colore les pièces : jour, nuit, services et circulations. La zone d'une pièce se change dans ses propriétés"><input id="voir-zonage" type="checkbox"> Afficher le zonage jour/nuit</label>
+      <div id="zonage-bilan" hidden></div>
     </details>
     <details>
       <summary>Niveau affiché</summary>
@@ -303,6 +305,23 @@
     <button id="b-isolation" title="Isolant de chaque paroi, pertes de chaleur pièce par pièce, quantités et coût indicatif">Isolation (PDF)</button>
     <button id="b-isolation-csv" title="Les pertes de chaleur pièce par pièce pour un tableur">Pertes de chaleur (CSV)</button>
   </div>
+  <fieldset>
+    <legend>Zonage jour/nuit</legend>
+    <label title="A3 : plus lisible pour un grand plan ou un bâtiment séparé">Papier (paysage) <select id="zonage-format"><option value="a4">A4</option><option value="a3">A3</option></select></label>
+    <div class="boutons">
+      <button id="b-zonage" title="Une page par niveau : plan coloré, légende et surfaces de chaque zone">Zonage jour/nuit (PDF)</button>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>Plan noir et blanc</legend>
+    <label class="case"><input id="nb-noms" type="checkbox" checked> Noms et surfaces</label>
+    <label class="case"><input id="nb-meubles" type="checkbox"> Meubles</label>
+    <label>Papier (paysage) <select id="nb-format"><option value="a4">A4</option><option value="a3">A3</option></select></label>
+    <div class="boutons">
+      <button id="b-nb-pdf" title="Murs pleins, pièces en blanc, sans prises, câbles ni cotes : une page par niveau">Noir et blanc (PDF)</button>
+      <button id="b-nb-svg" title="Le même dessin en SVG : un fichier par niveau">Noir et blanc (SVG)</button>
+    </div>
+  </fieldset>
   <form method="dialog"><button>Fermer</button></form>
 </dialog>
 
@@ -332,6 +351,10 @@
       finir). La longueur mesurée (montée et descente comprises) remplace l'estimation dans Ostal Tableau.</li>
     <li><b>Interrupteur</b> : le sélectionner puis « Relier des lumières » et cliquer les lumières qu'il commande
       (deux interrupteurs sur la même lumière = va-et-vient).</li>
+    <li><b>Zonage jour/nuit</b> : Réglages → Plan et affichage. Chaque pièce est classée d'après son type ; « Zone », dans ses
+      propriétés, change ce classement. Le tableau des surfaces est sous la case, et l'export PDF dans « Exporter »,
+      en A4 ou en A3 (mieux pour un grand plan ou un bâtiment séparé).</li>
+    <li><b>Plan noir et blanc</b> : dans « Exporter », en PDF ou SVG, sans prises, câbles ni cotes, à une échelle ronde (1/50, 1/100…).</li>
     <li><b>Meubles</b> : choisir puis cliquer ; touche R pour tourner de 90°, dimensions à droite.</li>
     <li><b>Ostal Tableau</b> : place le symbole « Tableau électrique » pour obtenir des longueurs de câble ; le champ
       « Circuit » d'un symbole correspond à la colonne Circuit d'Ostal Tableau (même nom = même disjoncteur).</li>

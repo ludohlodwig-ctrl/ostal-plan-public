@@ -1,6 +1,6 @@
 <p align="center"><img src="ostal_plan/page/icone.svg" width="96" height="96" alt="Icône Ostal Plan"></p>
 
-# Ostal Plan (version 0.35.1)
+# Ostal Plan (version 0.36.2)
 
 Le plan de la maison, en 2D et en 3D, relié à **Ostal Tableau** dans les deux sens. Tout reste sur ce PC
 (serveur local `http://localhost:5260`, aucune donnée en ligne).
@@ -134,7 +134,30 @@ ou venant d'une autre page web. Content-Security-Policy stricte (aucun script ni
 
 ## Tests
 
-`.venv\Scripts\python -m unittest discover -s tests`
+`.venv\Scripts\python -m pip install pytest` (une seule fois), puis `.venv\Scripts\python -m pytest tests`
+
+`unittest discover` ne suffit pas : il oublie, sans le dire, les tests écrits en simples fonctions.
+
+## Nouveautés 0.36.2 : la surface sur la même ligne
+
+- **Zonage et noir et blanc** : quand le nom et la surface ne tiennent pas l'un sous l'autre, ils s'écrivent sur une seule
+  ligne (« Couloir · 6,0 m² »), à l'horizontale ou à la verticale. La surface n'est retirée que si cela ne tient toujours pas.
+
+## Nouveautés 0.36.1 : textes et nord des deux dessins
+
+- **Noms des pièces** (zonage et noir et blanc) : le texte reste toujours dans sa pièce, en largeur comme en hauteur. S'il ne
+  tient pas, la zone disparaît, puis la surface, puis le nom rapetisse. Dans une pièce étroite et haute, il s'écrit à la verticale ;
+  une gaine trop petite pour un mot reste sans texte.
+- **Flèche du nord** : le « N » reste dans la feuille et à l'endroit, quel que soit l'angle.
+- **Zonage en A3** : choix du papier dans « Exporter », pour les grands plans ou un bâtiment séparé.
+
+## Nouveautés 0.36.0 : zonage jour/nuit et plan noir et blanc
+
+- **Zonage jour/nuit** (Réglages → Plan et affichage) : pièces colorées en jour, nuit, services et circulations, avec un motif
+  et le nom de la zone. Classement d'après le type de pièce, modifiable par « Zone » dans les propriétés et enregistré avec
+  le plan. Tableau des m² et pourcentages par niveau et au total ; export PDF, une page par niveau.
+- **Plan noir et blanc** (Exporter, PDF ou SVG) : murs pleins, pièces en blanc, extérieur tramé, sans prises, câbles ni cotes.
+  Au choix : noms et surfaces, meubles, papier A4 ou A3. Échelle ronde, barre d'échelle et flèche du nord si elle est posée.
 
 ## Nouveautés 0.35.1 : import DXF plus précis
 
